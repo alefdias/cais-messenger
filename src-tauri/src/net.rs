@@ -1303,6 +1303,7 @@ pub fn flush_fila(state: Arc<AppState>, contato: String) {
     });
 }
 
+#[cfg(windows)]
 fn aplicar_entrada_remota(ev: &Value) {
     use enigo::{Axis, Button, Coordinate, Direction, Enigo, Key, Keyboard, Mouse, Settings};
 
@@ -1345,6 +1346,9 @@ fn aplicar_entrada_remota(ev: &Value) {
         _ => {}
     }
 }
+
+#[cfg(not(windows))]
+fn aplicar_entrada_remota(_ev: &Value) {}
 
 #[cfg(test)]
 mod testes {
