@@ -8,6 +8,7 @@
   import Settings from './lib/components/Settings.svelte'
   import CallModal from './lib/components/CallModal.svelte'
   import RemoteModal from './lib/components/RemoteModal.svelte'
+  import { tocarSom } from './lib/sound.js'
   import { api } from './lib/api.js'
 
   let status = $state(null)
@@ -116,6 +117,7 @@
     if (!atual) return false
     try {
       const m = await api.enviar(atual, texto)
+      tocarSom('enviar')
       if (!mensagens.some((x) => x.id === m.id)) mensagens = [...mensagens, m]
       await carregarBase()
       return true
@@ -203,6 +205,7 @@
       cancelamentos.push(
         await listen('mensagem', async (e) => {
           if (!vivo) return
+          if (e.payload?.direcao === 'recebida') tocarSom('receber')
           const { nome, mensagem } = e.payload
           if (nome === atual) {
             if (!mensagens.some((m) => m.id === mensagem.id)) {
