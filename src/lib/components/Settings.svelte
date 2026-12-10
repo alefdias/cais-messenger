@@ -11,6 +11,7 @@
   } = $props()
 
   let nome = $state('')
+  let senhaRemota = $state(localStorage.getItem('cais_remote_pass') || '')
   let salvando = $state(false)
   let carregado = false
 
@@ -44,6 +45,17 @@
       toast(err, 'erro')
     } finally {
       salvando = false
+    }
+  }
+
+  function salvarSenhaRemota() {
+    const s = senhaRemota.trim()
+    if (s) {
+      localStorage.setItem('cais_remote_pass', s)
+      toast('senha de acesso remoto salva', 'ok')
+    } else {
+      localStorage.removeItem('cais_remote_pass')
+      toast('senha de acesso remoto removida (sempre pedir permissão)', 'ok')
     }
   }
 
@@ -118,6 +130,19 @@
         <span style="overflow-wrap:anywhere">{dados}</span>
       </div>
       <button class="btn-ghost" onclick={() => copiar(dados, 'caminho')}>Copiar</button>
+    </div>
+
+    <div class="agenda-item">
+      <div class="info">
+        <strong>Senha de acesso remoto (opcional)</strong>
+        <input
+          type="password"
+          bind:value={senhaRemota}
+          placeholder="Deixe vazio para sempre pedir permissão"
+          style="margin-top:6px;width:100%"
+        />
+      </div>
+      <button class="btn-ghost" onclick={salvarSenhaRemota}>Salvar senha</button>
     </div>
 
     <div class="agenda-item">
