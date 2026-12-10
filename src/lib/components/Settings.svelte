@@ -12,9 +12,15 @@
 
   let nome = $state('')
   let salvando = $state(false)
+  let carregado = false
 
   $effect(() => {
-    if (aberto && status?.nome) nome = status.nome
+    if (aberto && !carregado && status?.nome) {
+      nome = status.nome
+      carregado = true
+    } else if (!aberto) {
+      carregado = false
+    }
   })
 
   const fingerprint = $derived(status?.fingerprint || '—')
