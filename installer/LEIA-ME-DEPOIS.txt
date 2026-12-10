@@ -1,14 +1,10 @@
-﻿Cais Messenger — Próximos Passos
+﻿PontoLAN — Próximos Passos
 
-A instalação do Cais Messenger foi concluída com sucesso!
+A instalação do PontoLAN foi concluída com sucesso!
 
 Primeira execução:
-1. Ao abrir o aplicativo, defina o nome desta máquina (exemplo: farmacia, manutenção ou cozinha).
+1. Ao abrir o aplicativo pela primeira vez, defina o nome desta máquina (exemplo: farmacia, manutenção ou cozinha).
 2. Abra a Agenda de IPs no painel lateral e cadastre os outros computadores da rede local.
-3. A porta 47800/TCP já foi liberada no Firewall do Windows automaticamente.
+3. A porta 47800/TCP e o aplicativo já foram liberados no Firewall do Windows automaticamente.
 
-Dicas rápidas:
-- Para enviar arquivos, arraste-os para a janela da conversa ou use o botão de anexo.
-- Se uma máquina estiver desligada, as mensagens ficam na fila de saída e são entregues assim que ela voltar à rede.
-
-Obrigado por usar o Cais Messenger!
+Obrigado por usar o PontoLAN!

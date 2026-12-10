@@ -1,6 +1,6 @@
 ; Script do Instalador Windows (Inno Setup 6) — Cais Messenger
 
-#define MyAppName "Cais Messenger"
+#define MyAppName "PontoLAN"
 #define MyAppVersion "0.2.0"
 #define MyAppPublisher "Alef De Araujo Dias"
 #define MyAppExeName "cais-messenger.exe"
@@ -12,11 +12,11 @@ AppVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}
 AppCopyright=Copyright (C) 2026 {#MyAppPublisher}
 VersionInfoCompany={#MyAppPublisher}
-DefaultDirName={autopf}\Cais Messenger
+DefaultDirName={autopf}\PontoLAN
 DefaultGroupName={#MyAppName}
 AllowNoIcons=yes
 OutputDir=..\dist-installer
-OutputBaseFilename=Cais-Messenger-Setup-{#MyAppVersion}
+OutputBaseFilename=PontoLAN-Setup-{#MyAppVersion}
 SetupIconFile=..\design\icon.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
 Compression=lzma2
@@ -47,12 +47,12 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: de
 
 [Run]
 ; Libera a porta 47800/TCP e o executável (TCP/UDP para chamadas) apenas em redes locais (domain,private)
-Filename: "netsh"; Parameters: "advfirewall firewall add rule name=""Cais Messenger"" dir=in action=allow protocol=TCP localport=47800 profile=domain,private"; Flags: runhidden waituntilterminated; StatusMsg: "Configurando regra de firewall (porta 47800/TCP)..."
-Filename: "netsh"; Parameters: "advfirewall firewall add rule name=""Cais Messenger (app)"" dir=in action=allow program=""{app}\{#MyAppExeName}"" enable=yes profile=domain,private"; Flags: runhidden waituntilterminated; StatusMsg: "Configurando regra de firewall do aplicativo (chamadas)..."
+Filename: "netsh"; Parameters: "advfirewall firewall add rule name=""PontoLAN"" dir=in action=allow protocol=TCP localport=47800 profile=domain,private"; Flags: runhidden waituntilterminated; StatusMsg: "Configurando regra de firewall (porta 47800/TCP)..."
+Filename: "netsh"; Parameters: "advfirewall firewall add rule name=""PontoLAN (app)"" dir=in action=allow program=""{app}\{#MyAppExeName}"" enable=yes profile=domain,private"; Flags: runhidden waituntilterminated; StatusMsg: "Configurando regra de firewall do aplicativo (chamadas)..."
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
 
 [UninstallRun]
 ; Remove as duas regras de firewall criadas na instalação (sem falhar se não existirem)
-Filename: "netsh"; Parameters: "advfirewall firewall delete rule name=""Cais Messenger"""; Flags: runhidden waituntilterminated; RunOnceId: "RemoveFirewallRule"
-Filename: "netsh"; Parameters: "advfirewall firewall delete rule name=""Cais Messenger (app)"""; Flags: runhidden waituntilterminated; RunOnceId: "RemoveFirewallAppRule"
+Filename: "netsh"; Parameters: "advfirewall firewall delete rule name=""PontoLAN"""; Flags: runhidden waituntilterminated; RunOnceId: "RemoveFirewallRule"
+Filename: "netsh"; Parameters: "advfirewall firewall delete rule name=""PontoLAN (app)"""; Flags: runhidden waituntilterminated; RunOnceId: "RemoveFirewallAppRule"
 

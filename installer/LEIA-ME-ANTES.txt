@@ -1,9 +1,9 @@
-﻿Cais Messenger — Informações Antes da Instalação
+﻿PontoLAN — Informações Antes da Instalação
 
-Bem-vindo ao instalador do Cais Messenger!
+Bem-vindo ao instalador do PontoLAN!
 
-O que é o Cais Messenger?
-- Chat, envio de arquivos e chamadas de voz/vídeo para rede local (LAN), sem contas e sem servidor central.
+O que é o PontoLAN?
+- Chat, envio de arquivos, chamadas de voz/vídeo e acesso remoto para rede local (LAN), sem contas e sem servidor central.
 - Comunicação direta entre máquinas pela porta 47800/TCP (e WebRTC P2P na LAN).
 
 Requisitos e alterações no sistema:

@@ -1,13 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 128" width="560" height="128">
   <defs>
-    <linearGradient id="logoBubble" x1="0%" y1="0%" x2="100%" y2="100%">
+    <linearGradient id="logoAccent" x1="0%" y1="0%" x2="100%" y2="100%">
       <stop offset="0%" stop-color="#14d49e"/>
-      <stop offset="100%" stop-color="#0aa67a"/>
+      <stop offset="100%" stop-color="#059669"/>
     </linearGradient>
   </defs>
-  <!-- Ícone claro com balão de chat verde à esquerda -->
-  <rect x="8" y="8" width="112" height="112" rx="26" fill="#ffffff" stroke="#d9e1eb" stroke-width="2"/>
-  <path fill="url(#logoBubble)" d="
+  <rect x="8" y="8" width="112" height="112" rx="26" fill="#ffffff" stroke="#e2e8f0" stroke-width="2"/>
+  <path fill="url(#logoAccent)" d="
     M 36 30
     H 92
     A 14 14 0 0 1 106 44
@@ -22,13 +21,11 @@
     A 14 14 0 0 1 36 30
     Z
   "/>
-  <!-- Linhas internas do balão de chat em branco -->
-  <rect x="38" y="50" width="52" height="6" rx="3" fill="#ffffff"/>
-  <rect x="38" y="62" width="34" height="6" rx="3" fill="#ffffff"/>
+  <line x1="46" y1="59" x2="82" y2="59" stroke="#ffffff" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="46" cy="59" r="8.5" fill="#ffffff"/>
+  <circle cx="82" cy="59" r="8.5" fill="#ffffff"/>
 
-  <!-- Wordmark horizontal escuro para fundo claro -->
   <text x="144" y="83" font-family="Inter, Segoe UI, system-ui, -apple-system, sans-serif" font-size="56" letter-spacing="-1">
-    <tspan font-weight="700" fill="#111827">Cais</tspan>
-    <tspan font-weight="300" fill="#4b5563" dx="10">messenger</tspan>
+    <tspan font-weight="700" fill="#0f172a">Ponto</tspan><tspan font-weight="700" fill="#0dbd8b">LAN</tspan>
   </text>
 </svg>

@@ -52,6 +52,9 @@
       contatos = c
       conversas = cv
       descobertos = d
+      if (!localStorage.getItem('cais_nome_definido')) {
+        configAberta = true
+      }
     } catch {
       // o backend pode ainda não estar pronto durante o polling
     }
@@ -416,8 +419,14 @@
 <Settings
   aberto={configAberta}
   {status}
-  onfechar={() => (configAberta = false)}
-  onatualizar={carregarBase}
+  onfechar={() => {
+    localStorage.setItem('cais_nome_definido', '1')
+    configAberta = false
+  }}
+  onatualizar={() => {
+    localStorage.setItem('cais_nome_definido', '1')
+    carregarBase()
+  }}
   {toast}
 />
 

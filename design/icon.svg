@@ -4,18 +4,18 @@
       <stop offset="0%" stop-color="#ffffff"/>
       <stop offset="100%" stop-color="#f1f5f9"/>
     </linearGradient>
-    <linearGradient id="bubble" x1="0%" y1="0%" x2="100%" y2="100%">
+    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="100%">
       <stop offset="0%" stop-color="#14d49e"/>
-      <stop offset="100%" stop-color="#0aa67a"/>
+      <stop offset="100%" stop-color="#059669"/>
     </linearGradient>
   </defs>
 
-  <!-- Fundo quadrado arredondado claro com borda sutil -->
+  <!-- Fundo claro com borda sutil -->
   <rect x="0" y="0" width="1024" height="1024" rx="228" ry="228" fill="url(#bgLight)"/>
-  <rect x="12" y="12" width="1000" height="1000" rx="216" ry="216" fill="none" stroke="#d9e1eb" stroke-width="12"/>
+  <rect x="14" y="14" width="996" height="996" rx="214" ry="214" fill="none" stroke="#e2e8f0" stroke-width="12"/>
 
-  <!-- Balão de chat verde moderno -->
-  <path fill="url(#bubble)" d="
+  <!-- Balão de chat moderno -->
+  <path fill="url(#accent)" d="
     M 272 208
     H 752
     A 120 120 0 0 1 872 328
@@ -31,7 +31,8 @@
     Z
   "/>
 
-  <!-- Linhas de chat em branco nítido -->
-  <rect x="304" y="396" width="416" height="54" rx="27" fill="#ffffff"/>
-  <rect x="304" y="498" width="276" height="54" rx="27" fill="#ffffff"/>
+  <!-- Conexão Ponto-a-Ponto (dois nós LAN conectados) em branco nítido -->
+  <line x1="372" y1="472" x2="652" y2="472" stroke="#ffffff" stroke-width="48" stroke-linecap="round"/>
+  <circle cx="372" cy="472" r="76" fill="#ffffff"/>
+  <circle cx="652" cy="472" r="76" fill="#ffffff"/>
 </svg>
