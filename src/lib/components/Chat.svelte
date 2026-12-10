@@ -17,7 +17,8 @@
     onarquivo = () => {},
     onconectar = () => {},
     onvoz = () => {},
-    onvideo = () => {}
+    onvideo = () => {},
+    onremoto = () => {}
   } = $props()
 
   let texto = $state('')
@@ -161,6 +162,15 @@
           aria-label="Chamada de vídeo"
         >
           🎥
+        </button>
+        <button
+          class="btn-icone"
+          onclick={() => onremoto()}
+          disabled={!online}
+          title="Acesso remoto"
+          aria-label="Acesso remoto"
+        >
+          🖥️
         </button>
         {#if !online}
           <button class="btn" onclick={() => onconectar(nome)}>Reconectar</button>

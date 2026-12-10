@@ -91,6 +91,8 @@ pub fn run() {
             commands::send_message,
             commands::typing,
             commands::call_signal,
+            commands::remote_signal,
+            commands::remote_input,
             commands::mark_read,
             commands::diagnose,
             commands::discovered,

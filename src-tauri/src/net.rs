@@ -741,6 +741,22 @@ async fn tratar_interno(
             Vec::new()
         }
 
+        "remote-signal" => {
+            if let Some(sinal) = interno.get("sinal") {
+                state.emitir("remoto-sinal", json!({ "nome": contato, "sinal": sinal }));
+            }
+            Vec::new()
+        }
+
+        "remote-input" => {
+            if let Some(ev) = interno.get("evento").cloned() {
+                std::thread::spawn(move || {
+                    aplicar_entrada_remota(&ev);
+                });
+            }
+            Vec::new()
+        }
+
         "file-offer" => {
             let id = interno
                 .get("id")
@@ -1285,6 +1301,49 @@ pub fn flush_fila(state: Arc<AppState>, contato: String) {
             );
         }
     });
+}
+
+fn aplicar_entrada_remota(ev: &Value) {
+    use enigo::{Axis, Button, Coordinate, Direction, Enigo, Key, Keyboard, Mouse, Settings};
+
+    let Ok(mut enigo) = Enigo::new(&Settings::default()) else {
+        return;
+    };
+    let tipo = ev.get("tipo").and_then(Value::as_str).unwrap_or("");
+    match tipo {
+        "move" => {
+            let nx = ev.get("x").and_then(Value::as_f64).unwrap_or(0.0).clamp(0.0, 1.0);
+            let ny = ev.get("y").and_then(Value::as_f64).unwrap_or(0.0).clamp(0.0, 1.0);
+            if let Ok((w, h)) = enigo.main_display() {
+                let _ = enigo.move_mouse((nx * w as f64) as i32, (ny * h as f64) as i32, Coordinate::Abs);
+            }
+        }
+        "down" | "up" => {
+            let btn = match ev.get("botao").and_then(Value::as_u64).unwrap_or(0) {
+                2 => Button::Right,
+                1 => Button::Middle,
+                _ => Button::Left,
+            };
+            let dir = if tipo == "down" { Direction::Press } else { Direction::Release };
+            let _ = enigo.button(btn, dir);
+        }
+        "wheel" => {
+            let dy = ev.get("dy").and_then(Value::as_i64).unwrap_or(0) as i32;
+            let _ = enigo.scroll(dy, Axis::Vertical);
+        }
+        "key" => {
+            let k = ev.get("tecla").and_then(Value::as_str).unwrap_or("");
+            match k {
+                "Enter" => { let _ = enigo.key(Key::Return, Direction::Click); }
+                "Backspace" => { let _ = enigo.key(Key::Backspace, Direction::Click); }
+                "Tab" => { let _ = enigo.key(Key::Tab, Direction::Click); }
+                "Escape" => { let _ = enigo.key(Key::Escape, Direction::Click); }
+                _ if k.chars().count() == 1 => { let _ = enigo.text(k); }
+                _ => {}
+            }
+        }
+        _ => {}
+    }
 }
 
 #[cfg(test)]

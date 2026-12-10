@@ -7,6 +7,7 @@
   import Agenda from './lib/components/Agenda.svelte'
   import Settings from './lib/components/Settings.svelte'
   import CallModal from './lib/components/CallModal.svelte'
+  import RemoteModal from './lib/components/RemoteModal.svelte'
   import { api } from './lib/api.js'
 
   let status = $state(null)
@@ -25,6 +26,7 @@
   let chamadaRecebida = $state(null)
   let chamadaComVideo = $state(true)
   let callModal = $state(null)
+  let remoteModal = $state(null)
 
   function novoId() {
     return globalThis.crypto?.randomUUID?.() ?? String(Math.random()).slice(2)
@@ -286,6 +288,14 @@
       )
 
       cancelamentos.push(
+        await listen('remoto-sinal', (e) => {
+          if (!vivo) return
+          const { nome: quem, sinal } = e.payload || {}
+          if (quem && sinal) remoteModal?.processarSinal(quem, sinal)
+        })
+      )
+
+      cancelamentos.push(
         await listen('chamada-sinal', (e) => {
           if (!vivo) return
           const { nome: quem, sinal } = e.payload || {}
@@ -374,6 +384,14 @@
     onconectar={conectarContato}
     onvoz={() => abrirChamada(false)}
     onvideo={() => abrirChamada(true)}
+    onremoto={() => remoteModal?.solicitar(ativo)}
+  />
+
+  <RemoteModal
+    bind:this={remoteModal}
+    contato={ativo}
+    onAviso={(msg) => toast(msg)}
+    onErro={(msg) => toast(msg, 'erro')}
   />
 
   <CallModal

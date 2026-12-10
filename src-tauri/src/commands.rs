@@ -250,6 +250,18 @@ pub fn call_signal(state: Estado<'_>, nome: String, sinal: Value) -> Res<()> {
 }
 
 #[tauri::command]
+pub fn remote_signal(state: Estado<'_>, nome: String, sinal: Value) -> Res<()> {
+    state.enviar_json(&nome, &json!({ "type": "remote-signal", "sinal": sinal }));
+    Ok(())
+}
+
+#[tauri::command]
+pub fn remote_input(state: Estado<'_>, nome: String, evento: Value) -> Res<()> {
+    state.enviar_json(&nome, &json!({ "type": "remote-input", "evento": evento }));
+    Ok(())
+}
+
+#[tauri::command]
 pub fn mark_read(state: Estado<'_>, nome: String) -> Res<()> {
     state.db().marcar_lido(&nome).map_err(erro)?;
     Ok(())

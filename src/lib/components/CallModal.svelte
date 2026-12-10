@@ -2,16 +2,23 @@
   import { onDestroy } from 'svelte'
   import { api } from '../api.js'
 
+  const LIMITE_ICE = 200
+
   let {
     contato = null,
     chamadaAtiva = false,
     chamadaRecebida = null,
     comVideo = true,
     onEncerrar,
-    onAtendida
+    onAtendida,
+    onErro = () => {},
+    onAviso = () => {}
   } = $props()
 
   let pc = null
+  let parAtual = $state(null)
+  let atendendo = $state(false)
+  let temCamera = $state(true)
   let streamLocal = $state(null)
   let streamRemoto = $state(null)
   let videoLocalEl = $state(null)
@@ -19,71 +26,159 @@
   let mudo = $state(false)
   let cameraOff = $state(false)
   let status = $state('Conectando...')
+  // Candidatos ICE que chegam antes de o peer local existir ou antes de a
+  // oferta ser aplicada. Sem esta fila o lado que atende perde os candidatos
+  // do chamador e a chamada fica eternamente em "Conectando".
   let icePendentes = []
+  // Nome do peer da chamada em andamento; sobrevive mesmo sem conversa aberta.
+  let parChamada = $state(null)
 
   $effect(() => {
     if (videoLocalEl && streamLocal) {
       videoLocalEl.srcObject = streamLocal
+      videoLocalEl.play?.().catch(() => {})
     }
   })
 
   $effect(() => {
     if (videoRemotoEl && streamRemoto) {
       videoRemotoEl.srcObject = streamRemoto
+      videoRemotoEl.play?.().catch(() => {})
     }
   })
 
+  function mensagemErro(e) {
+    const nome = e?.name || ''
+    if (nome === 'NotAllowedError' || nome === 'PermissionDeniedError') {
+      return 'permissão de microfone/câmera negada — permita o acesso e tente de novo'
+    }
+    if (nome === 'NotFoundError' || nome === 'DevicesNotFoundError') {
+      return 'esta máquina não encontrou microfone ou câmera'
+    }
+    if (nome === 'NotReadableError' || nome === 'TrackStartError') {
+      return 'microfone/câmera está em uso por outro programa'
+    }
+    if (nome === 'OverconstrainedError') {
+      return 'a câmera não suporta o formato pedido'
+    }
+    if (nome === 'SecurityError') {
+      return 'o sistema bloqueou o acesso a microfone/câmera'
+    }
+    return e?.message || 'não consegui iniciar o áudio/vídeo'
+  }
+
+  async function abrirMidia(video) {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      throw new Error('este sistema não expõe microfone/câmera para o aplicativo')
+    }
+    const audio = { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+    if (!video) {
+      temCamera = false
+      return navigator.mediaDevices.getUserMedia({ audio, video: false })
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio,
+        video: { width: { ideal: 1280 }, height: { ideal: 720 } }
+      })
+      temCamera = stream.getVideoTracks().length > 0
+      return stream
+    } catch (e) {
+      // Câmera ausente/ocupada não pode impedir a chamada: cai para voz.
+      const semCamera = ['NotFoundError', 'NotReadableError', 'OverconstrainedError', 'AbortError']
+      if (!semCamera.includes(e?.name)) throw e
+      const stream = await navigator.mediaDevices.getUserMedia({ audio, video: false })
+      temCamera = false
+      onAviso?.('câmera indisponível nesta máquina — seguindo só com voz')
+      return stream
+    }
+  }
+
   export async function iniciar(alvo, video = true) {
     status = 'Chamando...'
-    await prepararPeer(alvo, video)
-    const offer = await pc.createOffer()
-    await pc.setLocalDescription(offer)
-    await api.enviarSinalChamada(alvo, {
-      tipo: 'offer',
-      sdp: offer.sdp,
-      video
-    })
+    try {
+      await prepararPeer(alvo, video, false)
+      const offer = await pc.createOffer()
+      await pc.setLocalDescription(offer)
+      await api.enviarSinalChamada(alvo, {
+        tipo: 'offer',
+        sdp: offer.sdp,
+        video: video && temCamera
+      })
+    } catch (e) {
+      limpar()
+      throw e
+    }
   }
 
   export async function aceitar(alvo, offerSdp, video = true) {
-    status = 'Conectando...'
-    await prepararPeer(alvo, video)
-    await pc.setRemoteDescription({ type: 'offer', sdp: offerSdp })
-    const answer = await pc.createAnswer()
-    await pc.setLocalDescription(answer)
-    await api.enviarSinalChamada(alvo, {
-      tipo: 'answer',
-      sdp: answer.sdp
-    })
-    status = 'Em chamada (LAN)'
-    onAtendida?.(video)
-    await drenarIce()
+    if (atendendo) return
+    atendendo = true
+    status = 'Atendendo…'
+    try {
+      // mantém os candidatos ICE que o chamador já mandou antes do clique
+      await prepararPeer(alvo, video, true)
+      await pc.setRemoteDescription({ type: 'offer', sdp: offerSdp })
+      await drenarIce()
+      const answer = await pc.createAnswer()
+      await pc.setLocalDescription(answer)
+      await api.enviarSinalChamada(alvo, { tipo: 'answer', sdp: answer.sdp })
+      status = 'Em chamada (LAN)'
+      onAtendida?.(video)
+      await drenarIce()
+    } catch (e) {
+      limpar()
+      onErro?.(mensagemErro(e))
+    } finally {
+      atendendo = false
+    }
   }
 
-  export async function processarSinal(sinal) {
-    if (!pc) return
-    if (sinal.tipo === 'answer') {
-      await pc.setRemoteDescription({ type: 'answer', sdp: sinal.sdp })
-      status = 'Em chamada (LAN)'
-      await drenarIce()
-    } else if (sinal.tipo === 'ice' && sinal.candidate) {
-      if (!pc.remoteDescription) {
-        icePendentes.push(sinal.candidate)
+  function doMesmoPar(quem) {
+    if (!quem) return true
+    if (parChamada) return quem === parChamada
+    if (chamadaRecebida?.nome) return quem === chamadaRecebida.nome
+    return false
+  }
+
+  export async function processarSinal(sinal, quem = null) {
+    if (!sinal || !doMesmoPar(quem)) return
+
+    if (sinal.tipo === 'hangup' || sinal.tipo === 'reject') {
+      limpar()
+      onEncerrar?.()
+      return
+    }
+
+    if (sinal.tipo === 'ice') {
+      if (!sinal.candidate) return
+      if (!pc || !pc.remoteDescription) {
+        if (icePendentes.length < LIMITE_ICE) icePendentes.push(sinal.candidate)
         return
       }
       try {
         await pc.addIceCandidate(sinal.candidate)
       } catch {
-        // ignora candidato duplicado/tardio
+        // candidato duplicado/tardio
       }
-    } else if (sinal.tipo === 'hangup' || sinal.tipo === 'reject') {
-      limpar()
-      onEncerrar?.()
+      return
+    }
+
+    if (sinal.tipo === 'answer') {
+      if (!pc || !sinal.sdp) return
+      if (pc.signalingState !== 'have-local-offer') return
+      try {
+        await pc.setRemoteDescription({ type: 'answer', sdp: sinal.sdp })
+        status = 'Em chamada (LAN)'
+        await drenarIce()
+      } catch {
+        status = 'Falha ao conectar'
+      }
     }
   }
 
   async function drenarIce() {
-    if (!pc) return
+    if (!pc || !pc.remoteDescription) return
     const fila = icePendentes
     icePendentes = []
     for (const candidato of fila) {
@@ -95,19 +190,36 @@
     }
   }
 
-  async function prepararPeer(alvo, video) {
-    limpar()
-    streamLocal = await navigator.mediaDevices.getUserMedia({
-      audio: true,
-      video: video ? { width: { ideal: 1280 }, height: { ideal: 720 } } : false
-    })
+  async function prepararPeer(alvo, video, manterIce) {
+    const fila = manterIce ? icePendentes : []
+    fecharMidia()
+    if (!manterIce) icePendentes = []
+    parChamada = alvo
+    parAtual = alvo
+
+    let stream = null
+    try {
+      stream = await abrirMidia(video)
+    } catch {
+      // Sem microfone/câmera: entra apenas para ouvir e ver a outra pessoa
+      temCamera = false
+      onAviso('Sem microfone/câmera — entrando apenas para ouvir e ver')
+    }
+    streamLocal = stream
 
     // Intranet P2P direto: sem STUN/TURN para latência mínima
     pc = new RTCPeerConnection({ iceServers: [] })
 
-    streamLocal.getTracks().forEach((track) => {
-      pc.addTrack(track, streamLocal)
-    })
+    if (stream) {
+      stream.getTracks().forEach((track) => {
+        pc.addTrack(track, stream)
+      })
+    } else {
+      pc.addTransceiver('audio', { direction: 'recvonly' })
+      if (video) {
+        pc.addTransceiver('video', { direction: 'recvonly' })
+      }
+    }
 
     pc.ontrack = (ev) => {
       if (ev.streams && ev.streams[0]) {
@@ -118,15 +230,17 @@
 
     pc.onicecandidate = (ev) => {
       if (ev.candidate) {
-        api.enviarSinalChamada(alvo, {
-          tipo: 'ice',
-          candidate: ev.candidate.toJSON()
-        })
+        api
+          .enviarSinalChamada(alvo, { tipo: 'ice', candidate: ev.candidate.toJSON() })
+          .catch(() => {})
       }
     }
 
     pc.onconnectionstatechange = () => {
-      if (pc?.connectionState === 'disconnected' || pc?.connectionState === 'failed') {
+      if (!pc) return
+      const estado = pc.connectionState
+      if (estado === 'disconnected' || estado === 'failed') {
+        status = 'Conexão perdida'
         encerrar()
       }
     }
