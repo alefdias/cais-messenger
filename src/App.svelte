@@ -8,6 +8,7 @@
   import Settings from './lib/components/Settings.svelte'
   import CallModal from './lib/components/CallModal.svelte'
   import RemoteModal from './lib/components/RemoteModal.svelte'
+  import NavRail from './lib/components/NavRail.svelte'
   import { tocarSom } from './lib/sound.js'
   import { api } from './lib/api.js'
 
@@ -28,6 +29,7 @@
   let chamadaComVideo = $state(true)
   let callModal = $state(null)
   let remoteModal = $state(null)
+  let somAtivo = $state(localStorage.getItem('cais_som') !== '0')
 
   function novoId() {
     return globalThis.crypto?.randomUUID?.() ?? String(Math.random()).slice(2)
@@ -363,6 +365,16 @@
 </script>
 
 <div class="app">
+  <NavRail
+    {somAtivo}
+    onAgenda={() => (agendaAberta = true)}
+    onSom={() => {
+      somAtivo = !somAtivo
+      localStorage.setItem('cais_som', somAtivo ? '1' : '0')
+      toast(somAtivo ? 'Som ativado' : 'Som silenciado')
+    }}
+    onAjustes={() => (configAberta = true)}
+  />
   <Sidebar
     {status}
     {conversas}

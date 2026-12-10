@@ -1,0 +1,92 @@
+<script>
+  let {
+    aba = 'chats',
+    somAtivo = true,
+    onAba = () => {},
+    onAgenda = () => {},
+    onSom = () => {},
+    onAjustes = () => {}
+  } = $props()
+</script>
+
+<nav class="rail" aria-label="Menu principal">
+  <div class="rail-top">
+    <button
+      class="rail-btn"
+      class:ativo={aba === 'chats'}
+      onclick={() => onAba('chats')}
+      title="Todas as conversas"
+      aria-label="Todas as conversas"
+    >
+      🏠
+    </button>
+    <button
+      class="rail-btn"
+      onclick={onAgenda}
+      title="Agenda de IPs"
+      aria-label="Agenda de IPs"
+    >
+      📒
+    </button>
+  </div>
+
+  <div class="rail-bottom">
+    <button
+      class="rail-btn"
+      onclick={onSom}
+      title={somAtivo ? 'Silenciar notificações' : 'Ativar som'}
+      aria-label="Alternar som"
+    >
+      {somAtivo ? '🔊' : '🔇'}
+    </button>
+    <button
+      class="rail-btn"
+      onclick={onAjustes}
+      title="Ajustes do sistema"
+      aria-label="Ajustes do sistema"
+    >
+      ⚙️
+    </button>
+  </div>
+</nav>
+
+<style>
+  .rail {
+    width: 54px;
+    background: #f1f5f9;
+    border-right: 1px solid #e2e8f0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 0;
+    flex-shrink: 0;
+  }
+  .rail-top,
+  .rail-bottom {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .rail-btn {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    border: 1px solid transparent;
+    background: transparent;
+    cursor: pointer;
+    font-size: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .rail-btn:hover {
+    background: #e2e8f0;
+  }
+  .rail-btn.ativo {
+    background: #ffffff;
+    border-color: #0dbd8b;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+  }
+</style>
