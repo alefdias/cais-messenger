@@ -425,6 +425,7 @@
   }}
   onatualizar={() => {
     localStorage.setItem('cais_nome_definido', '1')
+    configAberta = false
     carregarBase()
   }}
   {toast}
