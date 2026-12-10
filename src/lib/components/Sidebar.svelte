@@ -56,7 +56,7 @@
       </svg>
     </div>
     <div class="brand-text">
-      <h1>Cais</h1>
+      <h1>PontoLAN</h1>
       <span>messenger</span>
     </div>
   </div>

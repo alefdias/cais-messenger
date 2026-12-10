@@ -117,7 +117,7 @@
     <div class="agenda-item">
       <div class="info">
         <strong>Versão</strong>
-        <span>Cais Messenger {versao}</span>
+        <span>PontoLAN {versao}</span>
       </div>
     </div>
   </div>

@@ -120,7 +120,7 @@
           <rect x="20" y="33" width="16" height="3.5" rx="1.75" fill="#0dbd8b"/>
         </svg>
       </div>
-      <h2>Cais Messenger</h2>
+      <h2>PontoLAN</h2>
       <p>
         Conversa direta entre computadores da mesma rede. Sem conta, sem servidor, sem
         internet.
