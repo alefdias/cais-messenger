@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 800" width="1280" height="800" font-family="Inter, Segoe UI, sans-serif">
+  <rect width="1280" height="800" fill="#0b0f14"/>
+  <rect x="470" y="290" width="340" height="220" rx="12" fill="#11161d" stroke="#242f3d"/>
+  <text x="640" y="330" text-anchor="middle" fill="#9aa8b8" font-size="13">Chamada recebida</text>
+  <text x="640" y="366" text-anchor="middle" fill="#f3f6fa" font-size="22" font-weight="700">manutenção</text>
+  <text x="640" y="394" text-anchor="middle" fill="#9aa8b8" font-size="13">Chamada de vídeo (LAN)</text>
+  <rect x="518" y="432" width="112" height="40" rx="8" fill="#0dbd8b"/>
+  <text x="574" y="457" text-anchor="middle" fill="#0b0f14" font-size="14" font-weight="700">Atender</text>
+  <rect x="648" y="432" width="112" height="40" rx="8" fill="#e5534b"/>
+  <text x="704" y="457" text-anchor="middle" fill="#f3f6fa" font-size="14" font-weight="700">Recusar</text>
+</svg>
+

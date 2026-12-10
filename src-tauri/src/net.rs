@@ -1,0 +1,1324 @@
+use std::{
+    collections::HashMap,
+    net::SocketAddr,
+    path::{Path, PathBuf},
+    sync::{Arc, Mutex, MutexGuard, RwLock, RwLockWriteGuard},
+    time::{Duration, Instant},
+};
+
+use anyhow::{anyhow, Context, Result};
+use base64::{engine::general_purpose::STANDARD as B64, Engine as _};
+use futures_util::{
+    stream::{SplitSink, SplitStream},
+    SinkExt, StreamExt,
+};
+use serde::Serialize;
+use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
+use tokio::{
+    io::{AsyncRead, AsyncReadExt, AsyncWrite},
+    net::{TcpListener, TcpStream},
+    sync::mpsc,
+    time::timeout,
+};
+use tokio_tungstenite::{accept_async, connect_async, tungstenite::Message, WebSocketStream};
+
+use tauri::{AppHandle, Emitter};
+
+use crate::{
+    crypto::{self, Identidade, Handshake},
+    protocol,
+    store::{Arquivo, Contato, Conversa, Mensagem, Store},
+};
+
+pub const PORTA_PADRAO: u16 = 47800;
+const CANAL: usize = 64;
+const BLOCO: usize = 32 * 1024;
+const PASSO_PROGRESSO: u64 = 64 * 1024;
+const VALIDADE_DESCOBERTA: Duration = Duration::from_secs(45);
+
+type SinkWs<S> = SplitSink<WebSocketStream<S>, Message>;
+type StreamWs<S> = SplitStream<WebSocketStream<S>>;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Direcao {
+    Entrada,
+    Saida,
+}
+
+pub struct Peer {
+    pub tx: mpsc::Sender<String>,
+    pub direcao: Direcao,
+    pub conn_id: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Descoberto {
+    pub nome: String,
+    pub host: String,
+    pub porta: u16,
+}
+
+#[derive(Clone)]
+pub struct Envio {
+    pub contato: String,
+    pub caminho: PathBuf,
+    pub nome: String,
+    pub tamanho: u64,
+}
+
+pub struct Recepcao {
+    pub contato: String,
+    pub arquivo: std::fs::File,
+    pub caminho: PathBuf,
+    pub nome: String,
+    pub tamanho: u64,
+    pub recebido: u64,
+    pub hash: Sha256,
+}
+
+pub enum Transferencia {
+    Envio(Envio),
+    Recepcao(Recepcao),
+}
+
+#[derive(Clone)]
+pub struct Oferta {
+    pub id: String,
+    pub contato: String,
+    pub nome: String,
+    pub tamanho: u64,
+}
+
+pub struct AppState {
+    pub app: AppHandle,
+    pub identidade: Identidade,
+    pub nome: RwLock<String>,
+    pub porta: u16,
+    pub dados: PathBuf,
+    db: Mutex<Store>,
+    peers: RwLock<HashMap<String, Peer>>,
+    transferencias: Mutex<HashMap<String, Transferencia>>,
+    ofertas: Mutex<HashMap<String, Oferta>>,
+    descobertos: RwLock<Vec<(Descoberto, Instant)>>,
+    pub mdns: Mutex<Option<mdns_sd::ServiceDaemon>>,
+}
+
+impl AppState {
+    pub fn novo(
+        app: AppHandle,
+        identidade: Identidade,
+        nome: String,
+        porta: u16,
+        db: Store,
+        dados: PathBuf,
+    ) -> Self {
+        Self {
+            app,
+            identidade,
+            nome: RwLock::new(nome),
+            porta,
+            dados,
+            db: Mutex::new(db),
+            peers: RwLock::new(HashMap::new()),
+            transferencias: Mutex::new(HashMap::new()),
+            ofertas: Mutex::new(HashMap::new()),
+            descobertos: RwLock::new(Vec::new()),
+            mdns: Mutex::new(None),
+        }
+    }
+
+    pub fn db(&self) -> MutexGuard<'_, Store> {
+        self.db.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn peers(&self) -> RwLockWriteGuard<'_, HashMap<String, Peer>> {
+        self.peers.write().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn transfers(&self) -> MutexGuard<'_, HashMap<String, Transferencia>> {
+        self.transferencias
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn ofertas(&self) -> MutexGuard<'_, HashMap<String, Oferta>> {
+        self.ofertas.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    pub fn nome_local(&self) -> String {
+        self.nome.read().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    pub fn definir_nome(&self, nome: &str) {
+        *self.nome.write().unwrap_or_else(|e| e.into_inner()) = nome.to_string();
+    }
+
+    pub fn emitir(&self, evento: &str, payload: Value) {
+        let _ = self.app.emit(evento, payload);
+    }
+
+    pub fn esta_online(&self, nome: &str) -> bool {
+        self.peers().contains_key(nome)
+    }
+
+    pub fn online(&self) -> Vec<String> {
+        self.peers().keys().cloned().collect()
+    }
+
+    pub fn contatos(&self) -> Result<Vec<Contato>> {
+        let mut lista = self.db().contatos()?;
+        let online = self.online();
+        for c in &mut lista {
+            c.online = online.iter().any(|n| n == &c.nome);
+        }
+        Ok(lista)
+    }
+
+    pub fn conversas(&self) -> Result<Vec<Conversa>> {
+        let mut lista = self.db().conversas()?;
+        let online = self.online();
+        for c in &mut lista {
+            c.online = online.iter().any(|n| n == &c.nome);
+        }
+        Ok(lista)
+    }
+
+    /// Enfileira um JSON para o peer. Devolve `false` quando a máquina está offline.
+    pub fn enviar_json(&self, nome: &str, valor: &Value) -> bool {
+        let destino = {
+            let peers = self.peers();
+            peers.get(nome).map(|p| p.tx.clone())
+        };
+
+        let Some(tx) = destino else {
+            return false;
+        };
+
+        let texto = valor.to_string();
+        match tx.try_send(texto) {
+            Ok(()) => true,
+            Err(mpsc::error::TrySendError::Full(texto)) => {
+                tauri::async_runtime::spawn(async move {
+                    let _ = tx.send(texto).await;
+                });
+                true
+            }
+            Err(mpsc::error::TrySendError::Closed(_)) => false,
+        }
+    }
+
+    /// Igual a `enviar_json`, mas espera espaço no canal (usado nos pedaços de arquivo).
+    pub async fn enviar_json_async(&self, nome: &str, valor: &Value) -> Result<()> {
+        let destino = {
+            let peers = self.peers();
+            peers.get(nome).map(|p| p.tx.clone())
+        };
+
+        let tx = destino.ok_or_else(|| anyhow!("{nome} está offline"))?;
+        tx.send(valor.to_string())
+            .await
+            .map_err(|_| anyhow!("conexão com {nome} foi encerrada"))
+    }
+
+    fn registrar(
+        &self,
+        nome: &str,
+        direcao: Direcao,
+        peer_id_remoto: &str,
+        conn_id: &str,
+        tx: mpsc::Sender<String>,
+    ) -> bool {
+        let eu_menor = self.identidade.peer_id() < peer_id_remoto;
+
+        let mut peers = self.peers();
+
+        if let Some(antigo) = peers.get(nome) {
+            let antigo_devo_manter = eu_menor == (antigo.direcao == Direcao::Saida);
+            if antigo_devo_manter {
+                return false;
+            }
+        }
+
+        peers.insert(
+            nome.to_string(),
+            Peer {
+                tx,
+                direcao,
+                conn_id: conn_id.to_string(),
+            },
+        );
+        true
+    }
+
+    fn remover_peer(&self, nome: &str, conn_id: &str) {
+        let mut peers = self.peers();
+        if let Some(atual) = peers.get(nome) {
+            if atual.conn_id == conn_id {
+                peers.remove(nome);
+            }
+        }
+    }
+
+    fn descobertos(&self) -> Vec<Descoberto> {
+        let agora = Instant::now();
+        self.descobertos
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .iter()
+            .filter(|(_, visto)| agora.duration_since(*visto) < VALIDADE_DESCOBERTA)
+            .map(|(d, _)| d.clone())
+            .collect()
+    }
+
+    pub fn atualizar_descoberto(&self, novo: Descoberto) {
+        {
+            let mut lista = self.descobertos.write().unwrap_or_else(|e| e.into_inner());
+            lista.retain(|(d, _)| !(d.nome == novo.nome && d.host == novo.host));
+            lista.push((novo, Instant::now()));
+            lista.retain(|(_, visto)| visto.elapsed() < VALIDADE_DESCOBERTA);
+        }
+        self.emitir("descobertos", json!({ "peers": self.descobertos() }));
+    }
+
+    pub fn limpar_descobertos(&self) {
+        let antes = self.descobertos().len();
+        {
+            let mut lista = self.descobertos.write().unwrap_or_else(|e| e.into_inner());
+            lista.retain(|(_, visto)| visto.elapsed() < VALIDADE_DESCOBERTA);
+        }
+        if self.descobertos().len() != antes {
+            self.emitir("descobertos", json!({ "peers": self.descobertos() }));
+        }
+    }
+
+    pub fn lista_descobertos(&self) -> Vec<Descoberto> {
+        self.descobertos()
+    }
+}
+
+pub fn ips_locais() -> Vec<String> {
+    if let Ok(lista) = local_ip_address::list_afinet_netifas() {
+        let mut ips: Vec<String> = lista
+            .into_iter()
+            .filter(|(_, ip)| ip.is_ipv4() && !ip.is_loopback())
+            .map(|(_, ip)| ip.to_string())
+            .collect();
+        ips.sort();
+        ips.dedup();
+        if !ips.is_empty() {
+            return ips;
+        }
+    }
+    local_ip_address::local_ip()
+        .map(|ip| vec![ip.to_string()])
+        .unwrap_or_default()
+}
+
+pub fn pasta_downloads() -> Result<PathBuf> {
+    let base = dirs::download_dir()
+        .or_else(|| dirs::home_dir().map(|h| h.join("Downloads")))
+        .ok_or_else(|| anyhow!("não encontrei a pasta de downloads"))?;
+    Ok(base.join("Cais Messenger"))
+}
+
+pub fn sanitizar_nome(nome: &str) -> String {
+    let mut saida = String::with_capacity(nome.len());
+    for c in nome.chars() {
+        if c.is_alphanumeric() || c == ' ' || c == '-' || c == '_' || c == '.' {
+            saida.push(c);
+        } else {
+            saida.push('_');
+        }
+    }
+    let limpo = saida.trim().trim_start_matches('.').trim().to_string();
+    if limpo.is_empty() {
+        "arquivo".to_string()
+    } else if limpo.chars().count() > 120 {
+        limpo.chars().take(120).collect()
+    } else {
+        limpo
+    }
+}
+
+fn caminho_unico(dir: &Path, nome: &str) -> PathBuf {
+    let candidato = dir.join(nome);
+    if !candidato.exists() {
+        return candidato;
+    }
+
+    let caminho = Path::new(nome);
+    let tronco = caminho
+        .file_stem()
+        .map(|s| s.to_string_lossy().to_string())
+        .unwrap_or_else(|| "arquivo".to_string());
+    let extensao = caminho
+        .extension()
+        .map(|s| format!(".{}", s.to_string_lossy()))
+        .unwrap_or_default();
+
+    for n in 1..5000 {
+        let tentativa = dir.join(format!("{tronco} ({n}){extensao}"));
+        if !tentativa.exists() {
+            return tentativa;
+        }
+    }
+    dir.join(format!("{tronco}-{}{extensao}", uuid::Uuid::new_v4()))
+}
+
+pub async fn abrir_listener(preferida: u16) -> Result<(TcpListener, u16)> {
+    for deslocamento in 0..20u16 {
+        let porta = preferida.saturating_add(deslocamento);
+        if porta == 0 {
+            continue;
+        }
+        if let Ok(listener) = TcpListener::bind(("0.0.0.0", porta)).await {
+            return Ok((listener, porta));
+        }
+    }
+    Err(anyhow!(
+        "nenhuma porta livre a partir de {preferida} — libere a porta no firewall"
+    ))
+}
+
+pub async fn aceitar_conexoes(state: Arc<AppState>, listener: TcpListener) {
+    loop {
+        match listener.accept().await {
+            Ok((stream, endereco)) => {
+                let st = state.clone();
+                tauri::async_runtime::spawn(async move {
+                    atender(st, stream, endereco).await;
+                });
+            }
+            Err(_) => tokio::time::sleep(Duration::from_millis(400)).await,
+        }
+    }
+}
+
+async fn atender(state: Arc<AppState>, stream: TcpStream, endereco: SocketAddr) {
+    let ws = match accept_async(stream).await {
+        Ok(ws) => ws,
+        Err(_) => return,
+    };
+
+    match negociar(state.clone(), ws, Direcao::Entrada, Some(endereco)).await {
+        Ok(Some(sessao)) => manter(state, sessao).await,
+        Ok(None) => {}
+        Err(_) => {}
+    }
+}
+
+/// Conecta, faz o handshake e devolve o nome da máquina remota. A conversa
+/// continua em segundo plano; este `await` não dura até a desconexão.
+pub async fn discar(state: Arc<AppState>, nome: String) -> Result<String> {
+    if state.esta_online(&nome) {
+        return Ok(nome);
+    }
+
+    let contato = state
+        .db()
+        .contato(&nome)?
+        .ok_or_else(|| anyhow!("{nome} não está na agenda"))?;
+
+    let url = format!("ws://{}:{}/", contato.host, contato.porta);
+    let (ws, _) = timeout(Duration::from_secs(4), connect_async(url.as_str()))
+        .await
+        .map_err(|_| anyhow!("tempo esgotado ao conectar em {nome}"))?
+        .with_context(|| format!("não consegui conectar em {}:{}", contato.host, contato.porta))?;
+
+    let Some(sessao) = negociar(state.clone(), ws, Direcao::Saida, None).await? else {
+        return Ok(nome);
+    };
+
+    let nome_remoto = sessao.nome_remoto.clone();
+    tauri::async_runtime::spawn(async move {
+        manter(state, sessao).await;
+    });
+
+    Ok(nome_remoto)
+}
+
+struct Sessao<S> {
+    sink: SinkWs<S>,
+    stream: StreamWs<S>,
+    chave_envio: [u8; 32],
+    chave_receb: [u8; 32],
+    nome_remoto: String,
+    conn_id: String,
+    rx: mpsc::Receiver<String>,
+}
+
+async fn negociar<S>(
+    state: Arc<AppState>,
+    ws: WebSocketStream<S>,
+    direcao: Direcao,
+    origem: Option<SocketAddr>,
+) -> Result<Option<Sessao<S>>>
+where
+    S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
+{
+    let (mut sink, mut stream) = ws.split();
+
+    let self_id = state.identidade.peer_id().to_string();
+    let nome_local = state.nome_local();
+    let hs = Handshake::novo();
+
+    let ts = protocol::agora_ms();
+    let nonce = protocol::novo_nonce();
+    let ed_publica = state.identidade.publica_b64();
+    let eph_publica = hs.publica_b64();
+    let canonico = protocol::canonico(
+        protocol::VERSAO,
+        &self_id,
+        &nome_local,
+        &ed_publica,
+        &eph_publica,
+        ts,
+        &nonce,
+    );
+    let assinatura = state.identidade.assinar(canonico.as_bytes());
+
+    let hello = json!({
+        "type": "hello",
+        "v": protocol::VERSAO,
+        "peer_id": self_id,
+        "nome": nome_local,
+        "ed_publica": ed_publica,
+        "eph_publica": eph_publica,
+        "ts": ts,
+        "nonce": nonce,
+        "sig": assinatura,
+    });
+
+    enviar_texto(&mut sink, hello.to_string()).await?;
+
+    let remoto = protocol::verificar_hello(&ler_json(&mut stream).await?)?;
+
+    if remoto.peer_id == self_id {
+        let _ = enviar_texto(&mut sink, json!({"type": "bye"}).to_string()).await;
+        return Err(anyhow!("conexão com a própria máquina"));
+    }
+
+    let (chave_envio, chave_receb) =
+        hs.derivar(&remoto.eph_publica, self_id.as_str() < remoto.peer_id.as_str())?;
+
+    enviar_seguro(
+        &mut sink,
+        &chave_envio,
+        &json!({"type": "ready", "nome": nome_local}),
+    )
+    .await?;
+
+    let primeiro = abrir_frame(&chave_receb, &ler_json(&mut stream).await?)?;
+    if primeiro.get("type").and_then(Value::as_str) != Some("ready") {
+        return Err(anyhow!("handshake inesperado"));
+    }
+
+    let nome_remoto = remoto.nome.clone();
+    let conn_id = uuid::Uuid::new_v4().to_string();
+    let (tx, rx) = mpsc::channel::<String>(CANAL);
+
+    if !state.registrar(&nome_remoto, direcao, &remoto.peer_id, &conn_id, tx) {
+        let _ = enviar_texto(&mut sink, json!({"type": "bye"}).to_string()).await;
+        return Ok(None);
+    }
+
+    preparar_contato(&state, &nome_remoto, &remoto.fingerprint, origem)?;
+    state.emitir("presenca", json!({ "nome": nome_remoto, "online": true }));
+    state.emitir("contatos", json!({}));
+
+    // Entrega o que ficou pendente enquanto a máquina estava offline.
+    flush_fila(state.clone(), nome_remoto.clone());
+
+    Ok(Some(Sessao {
+        sink,
+        stream,
+        chave_envio,
+        chave_receb,
+        nome_remoto,
+        conn_id,
+        rx,
+    }))
+}
+
+async fn manter<S>(state: Arc<AppState>, sessao: Sessao<S>)
+where
+    S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
+{
+    let Sessao {
+        sink,
+        stream,
+        chave_envio,
+        chave_receb,
+        nome_remoto,
+        conn_id,
+        rx,
+    } = sessao;
+
+    let _ = loop_conexao(
+        state.clone(),
+        nome_remoto.clone(),
+        sink,
+        stream,
+        chave_envio,
+        chave_receb,
+        rx,
+    )
+    .await;
+
+    state.remover_peer(&nome_remoto, &conn_id);
+    state.emitir(
+        "presenca",
+        json!({ "nome": nome_remoto, "online": false }),
+    );
+    state.emitir("contatos", json!({}));
+}
+
+fn preparar_contato(
+    state: &Arc<AppState>,
+    nome_remoto: &str,
+    fingerprint: &str,
+    origem: Option<SocketAddr>,
+) -> Result<()> {
+    let existente = state.db().contato(nome_remoto)?;
+    if existente.is_none() {
+        if let Some(endereco) = origem {
+            state.db().salvar_contato(
+                nome_remoto,
+                &endereco.ip().to_string(),
+                PORTA_PADRAO,
+            )?;
+        }
+    }
+
+    if fingerprint.is_empty() {
+        return Ok(());
+    }
+
+    let anterior = state.db().definir_fingerprint(nome_remoto, fingerprint)?;
+    if let Some(anterior) = anterior {
+        if anterior != fingerprint {
+            state.emitir(
+                "alerta",
+                json!({
+                    "mensagem": format!(
+                        "o fingerprint de {nome_remoto} mudou — confirme com a pessoa \
+                         antes de continuar a conversa"
+                    )
+                }),
+            );
+        }
+    }
+
+    Ok(())
+}
+
+async fn loop_conexao<S>(
+    state: Arc<AppState>,
+    nome_remoto: String,
+    mut sink: SinkWs<S>,
+    mut stream: StreamWs<S>,
+    chave_envio: [u8; 32],
+    chave_receb: [u8; 32],
+    mut rx: mpsc::Receiver<String>,
+) -> Result<()>
+where
+    S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
+{
+    loop {
+        tokio::select! {
+            entrada = stream.next() => {
+                match entrada {
+                    Some(Ok(Message::Text(texto))) => {
+                        let texto = texto.to_string();
+                        let valor: Value = match serde_json::from_str(&texto) {
+                            Ok(v) => v,
+                            Err(_) => continue,
+                        };
+
+                        match valor.get("type").and_then(Value::as_str).unwrap_or("") {
+                            "secure" => {
+                                let interno = match abrir_frame(&chave_receb, &valor) {
+                                    Ok(v) => v,
+                                    Err(_) => continue,
+                                };
+                                let respostas = tratar_interno(&state, &nome_remoto, &interno).await;
+                                for resposta in respostas {
+                                    enviar_seguro(&mut sink, &chave_envio, &resposta).await?;
+                                }
+                            }
+                            "ping" => {
+                                enviar_texto(&mut sink, json!({"type": "pong"}).to_string()).await?;
+                            }
+                            "pong" => {}
+                            "bye" => break,
+                            _ => {}
+                        }
+                    }
+                    Some(Ok(Message::Close(_))) | None => break,
+                    Some(Err(_)) => break,
+                    _ => {}
+                }
+            }
+            saida = rx.recv() => {
+                match saida {
+                    Some(texto) => {
+                        match serde_json::from_str::<Value>(&texto) {
+                            Ok(valor) => enviar_seguro(&mut sink, &chave_envio, &valor).await?,
+                            Err(_) => continue,
+                        }
+                    }
+                    None => break,
+                }
+            }
+        }
+    }
+
+    let _ = enviar_texto(&mut sink, json!({"type": "bye"}).to_string()).await;
+    Ok(())
+}
+
+async fn tratar_interno(
+    state: &Arc<AppState>,
+    contato: &str,
+    interno: &Value,
+) -> Vec<Value> {
+    let tipo = interno.get("type").and_then(Value::as_str).unwrap_or("");
+
+    match tipo {
+        "ready" => Vec::new(),
+
+        "msg" => {
+            let id = interno.get("id").and_then(Value::as_str).unwrap_or("").to_string();
+            if id.is_empty() {
+                return Vec::new();
+            }
+            let texto = interno.get("texto").and_then(Value::as_str).unwrap_or("").to_string();
+            let ts = interno.get("ts").and_then(Value::as_i64).unwrap_or_else(protocol::agora_ms);
+
+            let mensagem = Mensagem {
+                id: id.clone(),
+                contato: contato.to_string(),
+                direcao: "recebida".to_string(),
+                tipo: "texto".to_string(),
+                texto,
+                ts,
+                status: "entregue".to_string(),
+                arquivo: None,
+            };
+
+            if state.db().inserir_mensagem(&mensagem).is_ok() {
+                state.emitir(
+                    "mensagem",
+                    json!({ "nome": contato, "mensagem": mensagem }),
+                );
+            }
+
+            vec![json!({ "type": "ack", "id": id })]
+        }
+
+        "ack" => {
+            let id = interno.get("id").and_then(Value::as_str).unwrap_or("");
+            if !id.is_empty() && state.db().atualizar_status(id, "entregue").is_ok() {
+                state.emitir(
+                    "status",
+                    json!({ "nome": contato, "id": id, "status": "entregue" }),
+                );
+            }
+            Vec::new()
+        }
+
+        "typing" => {
+            let on = interno.get("on").and_then(Value::as_bool).unwrap_or(false);
+            state.emitir("digitando", json!({ "nome": contato, "on": on }));
+            Vec::new()
+        }
+
+        "call-signal" => {
+            if let Some(sinal) = interno.get("sinal") {
+                state.emitir("chamada-sinal", json!({ "nome": contato, "sinal": sinal }));
+            }
+            Vec::new()
+        }
+
+        "file-offer" => {
+            let id = interno
+                .get("id")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_string();
+            let nome = interno
+                .get("nome")
+                .and_then(Value::as_str)
+                .unwrap_or("arquivo")
+                .to_string();
+            let tamanho = interno.get("tamanho").and_then(Value::as_u64).unwrap_or(0);
+
+            if id.is_empty() {
+                return Vec::new();
+            }
+
+            state.ofertas().insert(
+                id.clone(),
+                Oferta {
+                    id: id.clone(),
+                    contato: contato.to_string(),
+                    nome: nome.clone(),
+                    tamanho,
+                },
+            );
+
+            state.emitir(
+                "arquivo-oferta",
+                json!({
+                    "id": id,
+                    "contato": contato,
+                    "nome": nome,
+                    "tamanho": tamanho,
+                }),
+            );
+            Vec::new()
+        }
+
+        "file-accept" => {
+            let id = interno.get("id").and_then(Value::as_str).unwrap_or("");
+            iniciar_envio(state.clone(), contato.to_string(), id.to_string());
+            Vec::new()
+        }
+
+        "file-reject" => {
+            let id = interno.get("id").and_then(Value::as_str).unwrap_or("");
+            let motivo = interno
+                .get("motivo")
+                .and_then(Value::as_str)
+                .unwrap_or("recusado pelo destinatário");
+
+            if let Some(_envio) = state.transfers().remove(id) {
+                let _ = state.db().atualizar_status(id, "recusado");
+                state.emitir(
+                    "arquivo-erro",
+                    json!({ "id": id, "contato": contato, "mensagem": motivo }),
+                );
+            }
+            Vec::new()
+        }
+
+        "file-chunk" => {
+            let id = interno.get("id").and_then(Value::as_str).unwrap_or("");
+            let dados = interno.get("dados").and_then(Value::as_str).unwrap_or("");
+            receber_bloco(state, contato, id, dados);
+            Vec::new()
+        }
+
+        "file-end" => {
+            let id = interno.get("id").and_then(Value::as_str).unwrap_or("");
+            let sha = interno.get("sha256").and_then(Value::as_str).unwrap_or("");
+            concluir_recepcao(state, contato, id, sha);
+            Vec::new()
+        }
+
+        "file-cancel" => {
+            let id = interno.get("id").and_then(Value::as_str).unwrap_or("");
+            cancelar_local(state, id, "cancelado pelo remetente");
+            Vec::new()
+        }
+
+        _ => Vec::new(),
+    }
+}
+
+fn iniciar_envio(state: Arc<AppState>, contato: String, id: String) {
+    let envio = {
+        let transferencias = state.transfers();
+        match transferencias.get(&id) {
+            Some(Transferencia::Envio(e)) => Some(e.clone()),
+            _ => None,
+        }
+    };
+
+    let Some(envio) = envio else {
+        state.enviar_json(&contato, &json!({ "type": "file-cancel", "id": id }));
+        return;
+    };
+
+    tauri::async_runtime::spawn(async move {
+        if let Err(erro) = enviar_arquivo(state.clone(), contato.clone(), id.clone(), envio).await {
+            state.emitir(
+                "arquivo-erro",
+                json!({ "id": id, "contato": contato, "mensagem": erro.to_string() }),
+            );
+        }
+    });
+}
+
+async fn enviar_arquivo(
+    state: Arc<AppState>,
+    contato: String,
+    id: String,
+    envio: Envio,
+) -> Result<()> {
+    let mut arquivo = tokio::fs::File::open(&envio.caminho)
+        .await
+        .with_context(|| format!("abrindo {}", envio.caminho.display()))?;
+
+    let mut hash = Sha256::new();
+    let mut enviado: u64 = 0;
+    let mut sequencia: u64 = 0;
+    let mut ultimo_aviso: u64 = 0;
+    let mut buffer = vec![0u8; BLOCO];
+
+    loop {
+        let lidos = arquivo.read(&mut buffer).await?;
+        if lidos == 0 {
+            break;
+        }
+
+        hash.update(&buffer[..lidos]);
+        enviado += lidos as u64;
+        sequencia += 1;
+
+        let dados = B64.encode(&buffer[..lidos]);
+        state
+            .enviar_json_async(
+                &contato,
+                &json!({ "type": "file-chunk", "id": id, "seq": sequencia, "dados": dados }),
+            )
+            .await?;
+
+        if enviado == envio.tamanho || enviado - ultimo_aviso >= PASSO_PROGRESSO {
+            ultimo_aviso = enviado;
+            state.emitir(
+                "arquivo-progresso",
+                json!({
+                    "id": id,
+                    "contato": contato,
+                    "direcao": "enviada",
+                    "enviado": enviado,
+                    "total": envio.tamanho,
+                }),
+            );
+        }
+    }
+
+    let sha = hash_hex(&hash.finalize());
+    state
+        .enviar_json_async(&contato, &json!({ "type": "file-end", "id": id, "sha256": sha }))
+        .await?;
+
+    let _ = state.transfers().remove(&id);
+
+    let arquivo_meta = Arquivo {
+        nome: envio.nome.clone(),
+        tamanho: envio.tamanho,
+        caminho: Some(envio.caminho.to_string_lossy().to_string()),
+        sha256: Some(sha),
+        status: "enviado".to_string(),
+    };
+    let _ = state.db().atualizar_arquivo(&id, &arquivo_meta, "enviado");
+
+    state.emitir(
+        "status",
+        json!({ "nome": contato, "id": id, "status": "enviado" }),
+    );
+    state.emitir(
+        "arquivo-progresso",
+        json!({
+            "id": id,
+            "contato": contato,
+            "direcao": "enviada",
+            "enviado": envio.tamanho,
+            "total": envio.tamanho,
+        }),
+    );
+
+    Ok(())
+}
+
+fn receber_bloco(state: &Arc<AppState>, contato: &str, id: &str, dados_b64: &str) {
+    use std::io::Write;
+
+    let bytes = match B64.decode(dados_b64.as_bytes()) {
+        Ok(b) => b,
+        Err(_) => return,
+    };
+
+    let mut transferencias = state.transfers();
+    let Some(Transferencia::Recepcao(recepcao)) = transferencias.get_mut(id) else {
+        return;
+    };
+
+    if recepcao.arquivo.write_all(&bytes).is_err() {
+        return;
+    }
+
+    recepcao.hash.update(&bytes);
+    recepcao.recebido += bytes.len() as u64;
+
+    let recebido = recepcao.recebido;
+    let total = recepcao.tamanho;
+
+    if recebido == total || recebido % PASSO_PROGRESSO < bytes.len() as u64 {
+        state.emitir(
+            "arquivo-progresso",
+            json!({
+                "id": id,
+                "contato": contato,
+                "direcao": "recebida",
+                "enviado": recebido,
+                "total": total,
+            }),
+        );
+    }
+}
+
+fn concluir_recepcao(state: &Arc<AppState>, contato: &str, id: &str, sha_esperado: &str) {
+    let recepcao = {
+        let mut transferencias = state.transfers();
+        match transferencias.remove(id) {
+            Some(Transferencia::Recepcao(r)) => Some(r),
+            outro => {
+                if let Some(o) = outro {
+                    transferencias.insert(id.to_string(), o);
+                }
+                None
+            }
+        }
+    };
+
+    let Some(mut recepcao) = recepcao else {
+        return;
+    };
+
+    let _ = std::io::Write::flush(&mut recepcao.arquivo);
+    drop(recepcao.arquivo);
+
+    let sha = hash_hex(&recepcao.hash.finalize());
+    if !sha_esperado.is_empty() && sha != sha_esperado {
+        let _ = std::fs::remove_file(&recepcao.caminho);
+        state.emitir(
+            "arquivo-erro",
+            json!({
+                "id": id,
+                "contato": contato,
+                "mensagem": "hash do arquivo não confere — transferência descartada",
+            }),
+        );
+        return;
+    }
+
+    let meta = Arquivo {
+        nome: recepcao.nome.clone(),
+        tamanho: recepcao.tamanho,
+        caminho: Some(recepcao.caminho.to_string_lossy().to_string()),
+        sha256: Some(sha),
+        status: "recebido".to_string(),
+    };
+
+    let mensagem = Mensagem {
+        id: id.to_string(),
+        contato: contato.to_string(),
+        direcao: "recebida".to_string(),
+        tipo: "arquivo".to_string(),
+        texto: String::new(),
+        ts: protocol::agora_ms(),
+        status: "entregue".to_string(),
+        arquivo: Some(meta),
+    };
+
+    let _ = state.db().inserir_mensagem(&mensagem);
+
+    state.emitir(
+        "arquivo-concluido",
+        json!({
+            "id": id,
+            "contato": contato,
+            "nome": recepcao.nome,
+            "caminho": recepcao.caminho.to_string_lossy(),
+            "tamanho": recepcao.tamanho,
+        }),
+    );
+    state.emitir(
+        "mensagem",
+        json!({ "nome": contato, "mensagem": mensagem }),
+    );
+}
+
+fn cancelar_local(state: &Arc<AppState>, id: &str, motivo: &str) {
+    let removida = state.transfers().remove(id);
+    if let Some(Transferencia::Recepcao(r)) = removida {
+        drop(r.arquivo);
+        let _ = std::fs::remove_file(&r.caminho);
+        state.emitir(
+            "arquivo-erro",
+            json!({ "id": id, "contato": r.contato, "mensagem": motivo }),
+        );
+    } else if removida.is_some() {
+        let _ = state.db().atualizar_status(id, "cancelado");
+    }
+    let _ = state.ofertas().remove(id);
+}
+
+pub async fn oferecer_arquivo(
+    state: &Arc<AppState>,
+    contato: &str,
+    caminho: &str,
+) -> Result<Mensagem> {
+    if !state.esta_online(contato) {
+        return Err(anyhow!(
+            "{contato} está offline — arquivos exigem o destinatário conectado"
+        ));
+    }
+
+    let caminho_arquivo = PathBuf::from(caminho);
+    let metadados = tokio::fs::metadata(&caminho_arquivo)
+        .await
+        .with_context(|| format!("não encontrei {caminho}"))?;
+
+    if !metadados.is_file() {
+        return Err(anyhow!("{caminho} não é um arquivo"));
+    }
+
+    let nome = caminho_arquivo
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_else(|| "arquivo".to_string());
+
+    let id = uuid::Uuid::new_v4().to_string();
+
+    let mensagem = Mensagem {
+        id: id.clone(),
+        contato: contato.to_string(),
+        direcao: "enviada".to_string(),
+        tipo: "arquivo".to_string(),
+        texto: String::new(),
+        ts: protocol::agora_ms(),
+        status: "pendente".to_string(),
+        arquivo: Some(Arquivo {
+            nome: nome.clone(),
+            tamanho: metadados.len(),
+            caminho: Some(caminho_arquivo.to_string_lossy().to_string()),
+            sha256: None,
+            status: "pendente".to_string(),
+        }),
+    };
+
+    state.db().inserir_mensagem(&mensagem)?;
+    state.transfers().insert(
+        id.clone(),
+        Transferencia::Envio(Envio {
+            contato: contato.to_string(),
+            caminho: caminho_arquivo,
+            nome: nome.clone(),
+            tamanho: metadados.len(),
+        }),
+    );
+
+    state.enviar_json(
+        contato,
+        &json!({
+            "type": "file-offer",
+            "id": id,
+            "nome": nome,
+            "tamanho": metadados.len(),
+        }),
+    );
+
+    Ok(mensagem)
+}
+
+pub async fn aceitar_arquivo(state: &Arc<AppState>, contato: &str, id: &str) -> Result<()> {
+    let oferta = state
+        .ofertas()
+        .remove(id)
+        .ok_or_else(|| anyhow!("oferta não encontrada ou expirada"))?;
+
+    let dir = pasta_downloads()?.join(sanitizar_nome(&oferta.contato));
+    tokio::fs::create_dir_all(&dir).await?;
+
+    let destino = caminho_unico(&dir, &sanitizar_nome(&oferta.nome));
+    let arquivo = std::fs::File::create(&destino)
+        .with_context(|| format!("criando {}", destino.display()))?;
+
+    state.transfers().insert(
+        id.to_string(),
+        Transferencia::Recepcao(Recepcao {
+            contato: contato.to_string(),
+            arquivo,
+            caminho: destino,
+            nome: oferta.nome,
+            tamanho: oferta.tamanho,
+            recebido: 0,
+            hash: Sha256::new(),
+        }),
+    );
+
+    state.enviar_json_async(contato, &json!({ "type": "file-accept", "id": id })).await?;
+    Ok(())
+}
+
+pub async fn recusar_arquivo(state: &Arc<AppState>, contato: &str, id: &str) -> Result<()> {
+    let _ = state.ofertas().remove(id);
+    state
+        .enviar_json_async(
+            contato,
+            &json!({ "type": "file-reject", "id": id, "motivo": "recusado pelo destinatário" }),
+        )
+        .await?;
+    Ok(())
+}
+
+pub async fn cancelar_arquivo(state: &Arc<AppState>, contato: &str, id: &str) -> Result<()> {
+    let removida = state.transfers().remove(id);
+    if let Some(Transferencia::Recepcao(r)) = removida {
+        drop(r.arquivo);
+        let _ = std::fs::remove_file(&r.caminho);
+    }
+    let _ = state.ofertas().remove(id);
+    let _ = state.db().atualizar_status(id, "cancelado");
+    let _ = state.enviar_json_async(contato, &json!({ "type": "file-cancel", "id": id })).await;
+    Ok(())
+}
+
+async fn enviar_texto<S>(sink: &mut SinkWs<S>, texto: String) -> Result<()>
+where
+    S: AsyncRead + AsyncWrite + Unpin,
+{
+    sink.send(Message::Text(texto.into())).await?;
+    Ok(())
+}
+
+async fn ler_texto<S>(stream: &mut StreamWs<S>) -> Result<String>
+where
+    S: AsyncRead + AsyncWrite + Unpin,
+{
+    loop {
+        match stream.next().await {
+            Some(Ok(Message::Text(texto))) => return Ok(texto.to_string()),
+            Some(Ok(Message::Ping(_))) | Some(Ok(Message::Pong(_))) => continue,
+            Some(Ok(Message::Close(_))) | None => return Err(anyhow!("conexão encerrada")),
+            Some(Err(erro)) => return Err(erro.into()),
+            _ => continue,
+        }
+    }
+}
+
+async fn ler_json<S>(stream: &mut StreamWs<S>) -> Result<Value>
+where
+    S: AsyncRead + AsyncWrite + Unpin,
+{
+    let texto = ler_texto(stream).await?;
+    let valor = serde_json::from_str(&texto).context("mensagem não é JSON válido")?;
+    Ok(valor)
+}
+
+async fn enviar_seguro<S>(
+    sink: &mut SinkWs<S>,
+    chave: &[u8; 32],
+    valor: &Value,
+) -> Result<()>
+where
+    S: AsyncRead + AsyncWrite + Unpin,
+{
+    let (nonce, dados) = crypto::cifrar(chave, valor.to_string().as_bytes())?;
+    let envelope = json!({
+        "type": "secure",
+        "e": { "n": nonce, "c": dados },
+    });
+    enviar_texto(sink, envelope.to_string()).await
+}
+
+fn abrir_frame(chave: &[u8; 32], valor: &Value) -> Result<Value> {
+    if valor.get("type").and_then(Value::as_str) != Some("secure") {
+        return Err(anyhow!("esperava frame seguro"));
+    }
+
+    let envelope = valor
+        .get("e")
+        .ok_or_else(|| anyhow!("frame seguro sem envelope"))?;
+
+    let nonce = envelope
+        .get("n")
+        .and_then(Value::as_str)
+        .ok_or_else(|| anyhow!("frame sem nonce"))?;
+    let dados = envelope
+        .get("c")
+        .and_then(Value::as_str)
+        .ok_or_else(|| anyhow!("frame sem conteúdo"))?;
+
+    let claro = crypto::decifrar(chave, nonce, dados)?;
+    let valor = serde_json::from_slice(&claro).context("conteúdo decifrado inválido")?;
+    Ok(valor)
+}
+
+fn hash_hex(hash: &[u8]) -> String {
+    hash.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+pub fn flush_fila(state: Arc<AppState>, contato: String) {
+    tauri::async_runtime::spawn(async move {
+        let fila = {
+            let db = state.db();
+            db.pendentes(&contato).unwrap_or_default()
+        };
+
+        for mensagem in fila {
+            let envio = state
+                .enviar_json_async(
+                    &contato,
+                    &json!({
+                        "type": "msg",
+                        "id": mensagem.id,
+                        "ts": mensagem.ts,
+                        "texto": mensagem.texto,
+                    }),
+                )
+                .await;
+
+            if envio.is_err() {
+                break;
+            }
+
+            let _ = state.db().atualizar_status(&mensagem.id, "enviado");
+            state.emitir(
+                "status",
+                json!({ "nome": contato, "id": mensagem.id, "status": "enviado" }),
+            );
+        }
+    });
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    #[test]
+    fn sanitiza_nome_perigoso() {
+        let travessia = sanitizar_nome("../../etc/passwd");
+        assert_eq!(travessia, "_.._etc_passwd");
+        assert!(!travessia.contains('/') && !travessia.contains('\\'));
+        assert!(!travessia.starts_with('.'));
+
+        assert_eq!(sanitizar_nome("nota fiscal.pdf"), "nota fiscal.pdf");
+        assert_eq!(sanitizar_nome(""), "arquivo");
+        assert_eq!(sanitizar_nome("..."), "arquivo");
+    }
+
+    #[test]
+    fn caminho_unico_nao_sobrescreve() {
+        let dir = std::env::temp_dir().join(format!("cais-arquivo-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("a.txt"), b"x").unwrap();
+
+        let novo = caminho_unico(&dir, "a.txt");
+        assert_eq!(novo.file_name().unwrap().to_string_lossy(), "a (1).txt");
+
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn hash_hex_tem_64_caracteres() {
+        let mut h = Sha256::new();
+        h.update(b"cais");
+        assert_eq!(hash_hex(&h.finalize()).len(), 64);
+    }
+}

@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 800" width="1280" height="800" font-family="Inter, Segoe UI, sans-serif">
+  <rect width="1280" height="800" fill="#0b0f14"/>
+  <!-- Sidebar -->
+  <rect width="300" height="800" fill="#11161d"/>
+  <line x1="300" y1="0" x2="300" y2="800" stroke="#242f3d"/>
+  <text x="20" y="38" fill="#f3f6fa" font-size="18" font-weight="700">Cais Messenger</text>
+  <text x="20" y="58" fill="#0dbd8b" font-size="12">● farmacia (192.168.1.66)</text>
+  <rect x="16" y="76" width="268" height="36" rx="6" fill="#171e28" stroke="#242f3d"/>
+  <text x="28" y="99" fill="#637282" font-size="13">Buscar ou conectar por nome...</text>
+  <!-- Contatos -->
+  <rect x="12" y="132" width="276" height="52" rx="8" fill="#171e28"/>
+  <circle cx="32" cy="158" r="5" fill="#0dbd8b"/>
+  <text x="46" y="154" fill="#f3f6fa" font-size="14" font-weight="600">manutenção</text>
+  <text x="46" y="172" fill="#9aa8b8" font-size="12">192.168.1.68</text>
+  <rect x="12" y="192" width="276" height="52" rx="8" fill="transparent"/>
+  <circle cx="32" cy="218" r="5" fill="#0dbd8b"/>
+  <text x="46" y="214" fill="#f3f6fa" font-size="14" font-weight="600">cozinha</text>
+  <text x="46" y="232" fill="#9aa8b8" font-size="12">192.168.1.70</text>
+  <!-- Estado vazio -->
+  <circle cx="790" cy="350" r="36" fill="#171e28" stroke="#242f3d"/>
+  <text x="790" y="357" text-anchor="middle" fill="#0dbd8b" font-size="24" font-weight="700">C</text>
+  <text x="790" y="416" text-anchor="middle" fill="#f3f6fa" font-size="18" font-weight="600">Selecione uma máquina para conversar</text>
+  <text x="790" y="442" text-anchor="middle" fill="#9aa8b8" font-size="13">Rede local P2P • Porta 47800/TCP • Sem servidor</text>
+</svg>
+

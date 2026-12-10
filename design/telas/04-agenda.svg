@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 800" width="1280" height="800" font-family="Inter, Segoe UI, sans-serif">
+  <rect width="1280" height="800" fill="#0b0f14"/>
+  <!-- Modal Agenda -->
+  <rect x="340" y="140" width="600" height="520" rx="12" fill="#11161d" stroke="#242f3d"/>
+  <text x="372" y="184" fill="#f3f6fa" font-size="18" font-weight="700">Agenda de IPs</text>
+  <text x="372" y="206" fill="#9aa8b8" font-size="13">Máquinas cadastradas na rede local (porta 47800/TCP)</text>
+  <!-- Linha 1 -->
+  <rect x="372" y="232" width="536" height="56" rx="8" fill="#171e28"/>
+  <circle cx="394" cy="260" r="5" fill="#0dbd8b"/>
+  <text x="412" y="256" fill="#f3f6fa" font-size="14" font-weight="600">farmacia</text>
+  <text x="412" y="274" fill="#9aa8b8" font-size="12">192.168.1.66</text>
+  <!-- Linha 2 -->
+  <rect x="372" y="298" width="536" height="56" rx="8" fill="#171e28"/>
+  <circle cx="394" cy="326" r="5" fill="#0dbd8b"/>
+  <text x="412" y="322" fill="#f3f6fa" font-size="14" font-weight="600">manutenção</text>
+  <text x="412" y="340" fill="#9aa8b8" font-size="12">192.168.1.68</text>
+  <!-- Linha 3 -->
+  <rect x="372" y="364" width="536" height="56" rx="8" fill="#171e28"/>
+  <circle cx="394" cy="392" r="5" fill="#0dbd8b"/>
+  <text x="412" y="388" fill="#f3f6fa" font-size="14" font-weight="600">cozinha</text>
+  <text x="412" y="406" fill="#9aa8b8" font-size="12">192.168.1.70</text>
+  <!-- Botões -->
+  <rect x="372" y="596" width="160" height="36" rx="6" fill="#0dbd8b"/>
+  <text x="452" y="619" text-anchor="middle" fill="#0b0f14" font-size="13" font-weight="700">Adicionar máquina</text>
+  <rect x="818" y="596" width="90" height="36" rx="6" fill="#1e2733"/>
+  <text x="863" y="619" text-anchor="middle" fill="#f3f6fa" font-size="13">Fechar</text>
+</svg>
+

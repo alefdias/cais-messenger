@@ -1,0 +1,261 @@
+<script>
+  import { tick } from 'svelte'
+  import { open } from '@tauri-apps/plugin-dialog'
+  import { chaveDia, dia, hora, iniciais, porcento, rotuloStatus, tamanho } from '../format.js'
+
+  let {
+    nome = null,
+    contato = null,
+    mensagens = [],
+    digitando = false,
+    ofertas = [],
+    progressos = {},
+    onenviar = async () => false,
+    ondigitar = () => {},
+    onaceitar = () => {},
+    onrecusar = () => {},
+    onarquivo = () => {},
+    onconectar = () => {},
+    onvoz = () => {},
+    onvideo = () => {}
+  } = $props()
+
+  let texto = $state('')
+  let area = $state(null)
+  let lista = $state(null)
+  let enviando = $state(false)
+
+  const online = $derived(!!contato?.online)
+  const statusTexto = $derived(digitando ? 'digitando…' : online ? 'online' : 'offline')
+  const fingerprint = $derived(contato?.fingerprint || '')
+
+  const itens = $derived.by(() => {
+    const saida = []
+    let ultimo = null
+    for (const m of mensagens) {
+      const d = chaveDia(m.ts)
+      if (d !== ultimo) {
+        saida.push({ tipo: 'dia', chave: `dia:${d}`, titulo: dia(m.ts) })
+        ultimo = d
+      }
+      saida.push({ tipo: 'msg', chave: m.id, m })
+    }
+    return saida
+  })
+
+  $effect(() => {
+    // rola para o fim quando chegam mensagens, troca de conversa ou muda a digitação
+    mensagens.length
+    digitando
+    nome
+    const el = lista
+    if (!el) return
+    queueMicrotask(() => {
+      if (lista) lista.scrollTop = lista.scrollHeight
+    })
+  })
+
+  function crescer(el) {
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${Math.min(el.scrollHeight, 160)}px`
+  }
+
+  function aoDigitar(e) {
+    texto = e.target.value
+    crescer(e.target)
+    if (texto.trim()) ondigitar()
+  }
+
+  async function enviar(e) {
+    e?.preventDefault()
+    const t = texto.trim()
+    if (!t || enviando) return
+    enviando = true
+    texto = ''
+    try {
+      const ok = await onenviar(t)
+      if (!ok) texto = t
+    } finally {
+      enviando = false
+      await tick()
+      crescer(area)
+      area?.focus()
+    }
+  }
+
+  function tecla(e) {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault()
+      enviar(e)
+    }
+  }
+
+  async function anexar() {
+    try {
+      const escolha = await open({ multiple: true, title: 'Escolher arquivos' })
+      if (!escolha) return
+      const caminhos = Array.isArray(escolha) ? escolha : [escolha]
+      for (const caminho of caminhos) await onarquivo(caminho)
+    } catch {
+      // fora do Tauri (dev no navegador) não há seletor nativo
+    }
+  }
+
+  function pct(m) {
+    const p = progressos[m.id]
+    if (!p) return null
+    return porcento(p.enviado, p.total)
+  }
+</script>
+
+<section class="chat">
+  {#if !nome}
+    <div class="vazio">
+      <div class="brand-logo" aria-hidden="true">
+        <svg viewBox="0 0 64 64" width="32" height="32" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M16 14h32a8 8 0 0 1 8 8v18a8 8 0 0 1-8 8H26l-10 8v-8a8 8 0 0 1-8-8V22a8 8 0 0 1 8-8Z" fill="currentColor"/>
+          <rect x="20" y="26" width="24" height="3.5" rx="1.75" fill="#0dbd8b"/>
+          <rect x="20" y="33" width="16" height="3.5" rx="1.75" fill="#0dbd8b"/>
+        </svg>
+      </div>
+      <h2>Cais Messenger</h2>
+      <p>
+        Conversa direta entre computadores da mesma rede. Sem conta, sem servidor, sem
+        internet.
+      </p>
+      <p class="dica">
+        Digite o nome de uma máquina na barra da esquerda para abrir uma conversa.
+      </p>
+    </div>
+  {:else}
+    <header class="chat-head">
+      <div class="avatar">{iniciais(nome)}</div>
+      <div class="chat-head-info">
+        <h2 class="chat-nome">{nome}</h2>
+        <div class="chat-status">
+          <span class="dot" class:online></span>
+          <span>{statusTexto}</span>
+          {#if fingerprint}
+            <span class="fp" title="fingerprint da identidade do contato"
+              >{fingerprint.slice(0, 12)}</span
+            >
+          {/if}
+        </div>
+      </div>
+      <div class="chat-actions">
+        <button
+          class="btn-icone"
+          onclick={() => onvoz()}
+          disabled={!online}
+          title="Chamada de voz"
+          aria-label="Chamada de voz"
+        >
+          📞
+        </button>
+        <button
+          class="btn-icone"
+          onclick={() => onvideo()}
+          disabled={!online}
+          title="Chamada de vídeo"
+          aria-label="Chamada de vídeo"
+        >
+          🎥
+        </button>
+        {#if !online}
+          <button class="btn" onclick={() => onconectar(nome)}>Reconectar</button>
+        {/if}
+      </div>
+    </header>
+
+    <div class="mensagens" bind:this={lista}>
+      {#each itens as it (it.chave)}
+        {#if it.tipo === 'dia'}
+          <div class="dia">{it.titulo}</div>
+        {:else}
+          {@const m = it.m}
+          <div class="msg-row" class:out={m.direcao === 'enviada'}>
+            <div class="bubble" class:out={m.direcao === 'enviada'} class:in={m.direcao === 'recebida'}>
+              {#if m.tipo === 'arquivo' && m.arquivo}
+                <div class="arquivo-card">
+                  <div class="arquivo-icone">📄</div>
+                  <div class="arquivo-info">
+                    <span class="arquivo-nome" title={m.arquivo.nome}>{m.arquivo.nome}</span>
+                    <span class="arquivo-tamanho">
+                      {tamanho(m.arquivo.tamanho)}
+                      {#if m.arquivo.status === 'recebido'}· recebido{/if}
+                      {#if m.arquivo.sha256}· {m.arquivo.sha256.slice(0, 8)}{/if}
+                    </span>
+                    {#if pct(m) !== null && pct(m) < 100}
+                      <div class="arquivo-barra">
+                        <div class="arquivo-preenchida" style={`width:${pct(m)}%`}></div>
+                      </div>
+                    {/if}
+                  </div>
+                </div>
+              {:else}
+                <div class="msg-texto">{m.texto}</div>
+              {/if}
+              <div class="msg-meta">
+                <span>{hora(m.ts)}</span>
+                {#if m.direcao === 'enviada' && m.status}
+                  <span class="msg-status {m.status}">{rotuloStatus(m.status)}</span>
+                {/if}
+              </div>
+            </div>
+          </div>
+        {/if}
+      {:else}
+        <div class="dia">sem mensagens ainda</div>
+      {/each}
+    </div>
+
+    {#if ofertas.length > 0}
+      {#each ofertas as o (o.id)}
+        <div class="oferta">
+          <div class="arquivo-icone">📎</div>
+          <div class="oferta-info">
+            <strong>{o.nome}</strong>
+            <span>{tamanho(o.tamanho)} · aguardando sua decisão</span>
+          </div>
+          <div class="oferta-acoes">
+            <button class="btn primario" onclick={() => onaceitar(o)}>Aceitar</button>
+            <button class="btn perigo" onclick={() => onrecusar(o)}>Recusar</button>
+          </div>
+        </div>
+      {/each}
+    {/if}
+
+    <div class="digitando">{digitando ? `${nome} está digitando…` : ''}</div>
+
+    <form class="composer" onsubmit={enviar}>
+      <button
+        type="button"
+        class="btn-anexo"
+        onclick={anexar}
+        title="Anexar arquivo"
+        aria-label="Anexar arquivo"
+      >
+        +
+      </button>
+      <textarea
+        bind:this={area}
+        value={texto}
+        oninput={aoDigitar}
+        onkeydown={tecla}
+        placeholder={`Mensagem para ${nome}`}
+        rows="1"
+        aria-label="Mensagem"
+      ></textarea>
+      <button
+        type="submit"
+        class="btn-enviar"
+        disabled={!texto.trim() || enviando}
+        title="Enviar"
+        aria-label="Enviar mensagem"
+      >
+        ➤
+      </button>
+    </form>
+  {/if}
+</section>

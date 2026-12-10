@@ -1,0 +1,134 @@
+<script>
+  import Modal from './Modal.svelte'
+  import { api } from '../api.js'
+
+  let {
+    aberto = false,
+    status = null,
+    onfechar = () => {},
+    onatualizar = async () => {},
+    toast = () => {}
+  } = $props()
+
+  let nome = $state('')
+  let salvando = $state(false)
+
+  $effect(() => {
+    if (aberto && status?.nome) nome = status.nome
+  })
+
+  const fingerprint = $derived(status?.fingerprint || '—')
+  const ips = $derived(Array.isArray(status?.ips) ? status.ips : [])
+  const porta = $derived(status?.porta ?? 47800)
+  const dados = $derived(status?.dados || '—')
+  const versao = $derived(status?.versao || '0.1.0')
+  const online = $derived(status?.online ?? 0)
+
+  async function salvar(e) {
+    e?.preventDefault()
+    const n = nome.trim()
+    if (!n || salvando) return
+    if (n === status?.nome) return
+    salvando = true
+    try {
+      await api.configurar(n)
+      toast('nome atualizado', 'ok')
+      await onatualizar()
+    } catch (err) {
+      toast(err, 'erro')
+    } finally {
+      salvando = false
+    }
+  }
+
+  async function copiar(valor, rotulo) {
+    try {
+      await navigator.clipboard.writeText(valor)
+      toast(`${rotulo} copiado`, 'ok')
+    } catch {
+      toast('não consegui copiar', 'erro')
+    }
+  }
+</script>
+
+<Modal titulo="Ajustes" {aberto} {onfechar} largura="560px">
+  <form onsubmit={salvar}>
+    <div class="campo">
+      <label for="aj-nome">Nome desta máquina</label>
+      <input
+        id="aj-nome"
+        bind:value={nome}
+        placeholder="farmacia"
+        autocomplete="off"
+        spellcheck="false"
+      />
+    </div>
+    <button class="btn primario" type="submit" disabled={!nome.trim() || salvando}>
+      Salvar nome
+    </button>
+  </form>
+
+  <p class="muted" style="margin:12px 0 18px">
+    Este é o nome que os outros computadores usam para falar com você. Use nomes curtos e
+    sem espaços.
+  </p>
+
+  <div class="agenda-lista">
+    <div class="agenda-item">
+      <div class="info">
+        <strong>Porta de escuta</strong>
+        <span>{porta}/TCP</span>
+      </div>
+      <span class="tag ok">ativa</span>
+    </div>
+
+    <div class="agenda-item">
+      <div class="info">
+        <strong>Endereços desta máquina</strong>
+        <span>{ips.length ? ips.join(' · ') : 'sem rede detectada'}</span>
+      </div>
+    </div>
+
+    <div class="agenda-item">
+      <div class="info">
+        <strong>Conexões ativas</strong>
+        <span>{online} computador(es) online</span>
+      </div>
+    </div>
+
+    <div class="agenda-item">
+      <div class="info">
+        <strong>Fingerprint da identidade</strong>
+        <span style="overflow-wrap:anywhere">{fingerprint}</span>
+      </div>
+      <button class="btn-ghost" onclick={() => copiar(fingerprint, 'fingerprint')}>
+        Copiar
+      </button>
+    </div>
+
+    <div class="agenda-item">
+      <div class="info">
+        <strong>Pasta de dados</strong>
+        <span style="overflow-wrap:anywhere">{dados}</span>
+      </div>
+      <button class="btn-ghost" onclick={() => copiar(dados, 'caminho')}>Copiar</button>
+    </div>
+
+    <div class="agenda-item">
+      <div class="info">
+        <strong>Versão</strong>
+        <span>Cais Messenger {versao}</span>
+      </div>
+    </div>
+  </div>
+
+  <p class="muted">
+    Se a outra máquina não conecta, verifique se a porta {porta}/TCP está liberada no
+    firewall dela. O fingerprint muda apenas se a identidade local for recriada — se ele
+    mudar sem motivo, não continue a conversa.
+  </p>
+
+  {#snippet rodape()}
+    <button class="btn primario" onclick={onfechar}>Fechar</button>
+  {/snippet}
+</Modal>

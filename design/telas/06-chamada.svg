@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 800" width="1280" height="800" font-family="Inter, Segoe UI, sans-serif">
+  <rect width="1280" height="800" fill="#0b0f14"/>
+  <!-- Stage da chamada -->
+  <rect x="210" y="70" width="860" height="660" rx="12" fill="#11161d" stroke="#242f3d"/>
+  <text x="236" y="108" fill="#f3f6fa" font-size="16" font-weight="600">cozinha</text>
+  <text x="1044" y="108" text-anchor="end" fill="#0dbd8b" font-size="14" font-weight="600">Em chamada (LAN)</text>
+  <!-- Vídeo remoto -->
+  <rect x="236" y="128" width="808" height="454" rx="8" fill="#0b0f14" stroke="#242f3d"/>
+  <circle cx="640" cy="335" r="44" fill="#171e28"/>
+  <text x="640" y="343" text-anchor="middle" fill="#9aa8b8" font-size="22" font-weight="700">C</text>
+  <text x="640" y="405" text-anchor="middle" fill="#637282" font-size="13">Vídeo remoto</text>
+  <!-- Vídeo local -->
+  <rect x="844" y="452" width="180" height="110" rx="8" fill="#171e28" stroke="#0dbd8b" stroke-width="2"/>
+  <text x="934" y="512" text-anchor="middle" fill="#9aa8b8" font-size="12">Você (farmacia)</text>
+  <!-- Controles -->
+  <rect x="424" y="616" width="120" height="40" rx="8" fill="#1e2733"/>
+  <text x="484" y="641" text-anchor="middle" fill="#f3f6fa" font-size="13" font-weight="600">Silenciar</text>
+  <rect x="556" y="616" width="150" height="40" rx="8" fill="#1e2733"/>
+  <text x="631" y="641" text-anchor="middle" fill="#f3f6fa" font-size="13" font-weight="600">Desligar câmera</text>
+  <rect x="718" y="616" width="120" height="40" rx="8" fill="#e5534b"/>
+  <text x="778" y="641" text-anchor="middle" fill="#f3f6fa" font-size="13" font-weight="600">Encerrar</text>
+</svg>
+

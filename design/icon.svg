@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bgLight" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#f1f5f9"/>
+    </linearGradient>
+    <linearGradient id="bubble" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#14d49e"/>
+      <stop offset="100%" stop-color="#0aa67a"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Fundo quadrado arredondado claro com borda sutil -->
+  <rect x="0" y="0" width="1024" height="1024" rx="228" ry="228" fill="url(#bgLight)"/>
+  <rect x="12" y="12" width="1000" height="1000" rx="216" ry="216" fill="none" stroke="#d9e1eb" stroke-width="12"/>
+
+  <!-- Balão de chat verde moderno -->
+  <path fill="url(#bubble)" d="
+    M 272 208
+    H 752
+    A 120 120 0 0 1 872 328
+    V 616
+    A 120 120 0 0 1 752 736
+    H 424
+    L 264 848
+    A 20 20 0 0 1 232 832
+    V 736
+    A 120 120 0 0 1 152 616
+    V 328
+    A 120 120 0 0 1 272 208
+    Z
+  "/>
+
+  <!-- Linhas de chat em branco nítido -->
+  <rect x="304" y="396" width="416" height="54" rx="27" fill="#ffffff"/>
+  <rect x="304" y="498" width="276" height="54" rx="27" fill="#ffffff"/>
+</svg>

@@ -1,0 +1,14 @@
+﻿Cais Messenger — Informações Antes da Instalação
+
+Bem-vindo ao instalador do Cais Messenger!
+
+O que é o Cais Messenger?
+- Chat, envio de arquivos e chamadas de voz/vídeo para rede local (LAN), sem contas e sem servidor central.
+- Comunicação direta entre máquinas pela porta 47800/TCP (e WebRTC P2P na LAN).
+
+Requisitos e alterações no sistema:
+- Sistema operacional: Windows 10 ou Windows 11 (64 bits).
+- Durante a instalação, o instalador libera o aplicativo no Firewall do Windows apenas para redes privadas e de domínio (nunca para rede pública).
+- É necessário confirmar a elevação de privilégios (UAC) para instalar em Arquivos de Programas e configurar o firewall.
+
+Clique em "Avançar" para continuar.

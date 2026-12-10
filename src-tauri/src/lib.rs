@@ -1,0 +1,184 @@
+//! Núcleo do Cais Messenger: junta banco, identidade, rede e comandos.
+
+mod commands;
+pub mod crypto;
+mod discovery;
+mod net;
+pub mod protocol;
+mod store;
+
+use std::{path::PathBuf, sync::Arc};
+
+use anyhow::{anyhow, Context, Result};
+use tauri::Manager;
+
+use crate::{
+    crypto::Identidade,
+    net::{AppState, PORTA_PADRAO},
+    store::Store,
+};
+
+/// Pasta onde ficam identidade e banco: `~/.config/cais-messenger` (ou
+/// `%APPDATA%\cais-messenger` no Windows).
+fn pasta_dados() -> Result<PathBuf> {
+    let dir = dirs::config_dir()
+        .ok_or_else(|| anyhow!("não encontrei a pasta de configuração do sistema"))?
+        .join("cais-messenger");
+
+    std::fs::create_dir_all(&dir)
+        .with_context(|| format!("criando {}", dir.display()))?;
+
+    Ok(dir)
+}
+
+fn nome_padrao() -> String {
+    hostname::get()
+        .map(|h| h.to_string_lossy().to_string())
+        .ok()
+        .filter(|h| !h.trim().is_empty())
+        .unwrap_or_else(|| "esta-maquina".to_string())
+}
+
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .setup(|app| {
+            let dados = pasta_dados()?;
+            let identidade = Identidade::carregar_ou_criar(&dados)?;
+            let db = Store::abrir(&dados.join("cais.db"))?;
+
+            let nome = db
+                .obter_config("nome")?
+                .filter(|n| !n.trim().is_empty())
+                .unwrap_or_else(nome_padrao);
+
+            let (listener, porta) =
+                tauri::async_runtime::block_on(net::abrir_listener(PORTA_PADRAO))
+                    .context("abrindo a porta de escuta")?;
+
+            let state = Arc::new(AppState::novo(
+                app.handle().clone(),
+                identidade,
+                nome,
+                porta,
+                db,
+                dados,
+            ));
+
+            app.manage(state.clone());
+
+            let escuta = state.clone();
+            tauri::async_runtime::spawn(async move {
+                net::aceitar_conexoes(escuta, listener).await;
+            });
+
+            discovery::iniciar(state.clone());
+
+            configurar_janela(app)?;
+            configurar_bandeja(app)?;
+
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::status,
+            commands::list_contacts,
+            commands::list_conversations,
+            commands::list_messages,
+            commands::add_contact,
+            commands::update_contact,
+            commands::remove_contact,
+            commands::connect,
+            commands::send_message,
+            commands::typing,
+            commands::call_signal,
+            commands::mark_read,
+            commands::diagnose,
+            commands::discovered,
+            commands::export_conversation,
+            commands::export_contacts,
+            commands::import_contacts,
+            commands::update_settings,
+            commands::send_file,
+            commands::accept_file,
+            commands::reject_file,
+            commands::cancel_file,
+        ])
+        .run(tauri::generate_context!())
+        .expect("erro fatal ao iniciar o Cais Messenger");
+}
+
+/// No Windows, fechar a janela esconde para a bandeja em vez de encerrar.
+#[cfg(windows)]
+fn configurar_janela(app: &tauri::App) -> Result<()> {
+    let janela = app
+        .get_webview_window("main")
+        .ok_or_else(|| anyhow!("janela principal não encontrada"))?;
+
+    let handle = janela.clone();
+    janela.on_window_event(move |evento| {
+        if let tauri::WindowEvent::CloseRequested { api, .. } = evento {
+            api.prevent_close();
+            let _ = handle.hide();
+        }
+    });
+
+    Ok(())
+}
+
+#[cfg(not(windows))]
+fn configurar_janela(_app: &tauri::App) -> Result<()> {
+    Ok(())
+}
+
+#[cfg(windows)]
+fn configurar_bandeja(app: &tauri::App) -> Result<()> {
+    use tauri::menu::{Menu, MenuItem};
+    use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+
+    let abrir = MenuItem::with_id(app, "abrir", "Abrir Cais Messenger", true, None::<&str>)?;
+    let sair = MenuItem::with_id(app, "sair", "Sair", true, None::<&str>)?;
+    let menu = Menu::with_items(app, &[&abrir, &sair])?;
+
+    let icone = app
+        .default_window_icon()
+        .cloned()
+        .ok_or_else(|| anyhow!("ícone da janela não carregado"))?;
+
+    TrayIconBuilder::with_id("cais")
+        .icon(icone)
+        .tooltip("Cais Messenger")
+        .menu(&menu)
+        .show_menu_on_left_click(false)
+        .on_menu_event(|app, evento| match evento.id.as_ref() {
+            "abrir" => mostrar_janela(app),
+            "sair" => app.exit(0),
+            _ => {}
+        })
+        .on_tray_icon_event(|bandeja, evento| {
+            if let TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                ..
+            } = evento
+            {
+                mostrar_janela(bandeja.app_handle());
+            }
+        })
+        .build(app)?;
+
+    Ok(())
+}
+
+#[cfg(windows)]
+fn mostrar_janela(app: &tauri::AppHandle) {
+    if let Some(janela) = app.get_webview_window("main") {
+        let _ = janela.show();
+        let _ = janela.unminimize();
+        let _ = janela.set_focus();
+    }
+}
+
+#[cfg(not(windows))]
+fn configurar_bandeja(_app: &tauri::App) -> Result<()> {
+    Ok(())
+}

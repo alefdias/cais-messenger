@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 800" width="1280" height="800" font-family="Inter, Segoe UI, sans-serif">
+  <rect width="1280" height="800" fill="#0b0f14"/>
+  <rect width="300" height="800" fill="#11161d"/>
+  <line x1="300" y1="0" x2="300" y2="800" stroke="#242f3d"/>
+  <text x="20" y="38" fill="#f3f6fa" font-size="18" font-weight="700">Cais Messenger</text>
+  <!-- Oferta recebida -->
+  <rect x="328" y="100" width="420" height="108" rx="12" fill="#171e28" stroke="#242f3d"/>
+  <text x="348" y="128" fill="#f3f6fa" font-size="14" font-weight="600">relatorio-estoque.pdf (4,2 MB)</text>
+  <text x="348" y="148" fill="#9aa8b8" font-size="12">Oferta de arquivo recebida de farmacia</text>
+  <rect x="348" y="162" width="100" height="32" rx="6" fill="#0dbd8b"/>
+  <text x="398" y="183" text-anchor="middle" fill="#0b0f14" font-size="13" font-weight="700">Aceitar</text>
+  <rect x="458" y="162" width="100" height="32" rx="6" fill="#1e2733"/>
+  <text x="508" y="183" text-anchor="middle" fill="#f3f6fa" font-size="13">Recusar</text>
+  <!-- Arquivo enviando com barra de progresso -->
+  <rect x="812" y="240" width="440" height="96" rx="12" fill="#171e28" stroke="#0dbd8b"/>
+  <text x="832" y="268" fill="#f3f6fa" font-size="14" font-weight="600">cardapio-semana.xlsx (1,8 MB)</text>
+  <text x="832" y="288" fill="#0dbd8b" font-size="12">Enviando... 68%</text>
+  <rect x="832" y="302" width="400" height="8" rx="4" fill="#0b0f14"/>
+  <rect x="832" y="302" width="272" height="8" rx="4" fill="#0dbd8b"/>
+</svg>
+

@@ -1,0 +1,166 @@
+<script>
+  import { hora, iniciais } from '../format.js'
+
+  let {
+    status = null,
+    conversas = [],
+    descobertos = [],
+    atual = null,
+    onabrir = () => {},
+    onnova = () => {},
+    onagenda = () => {},
+    onconfig = () => {},
+    onadicionar = () => {}
+  } = $props()
+
+  let alvo = $state('')
+  let buscando = $state(false)
+  let filtro = $state('')
+
+  const visiveis = $derived(
+    filtro.trim()
+      ? conversas.filter((c) => c.nome.toLowerCase().includes(filtro.trim().toLowerCase()))
+      : conversas
+  )
+
+  const nomeSelf = $derived(status?.nome || 'esta máquina')
+  const fingerprint = $derived(status?.fingerprint || '')
+  const fpCurto = $derived(fingerprint ? fingerprint.slice(0, 12) : 'sem identidade')
+
+  async function abrirNova(e) {
+    e?.preventDefault()
+    const nome = alvo.trim()
+    if (!nome || buscando) return
+    buscando = true
+    try {
+      const ok = await onnova(nome)
+      if (ok) alvo = ''
+    } finally {
+      buscando = false
+    }
+  }
+
+  function previa(c) {
+    if (c.previa) return c.previa
+    return c.online ? 'online — pronto para conversar' : 'offline'
+  }
+</script>
+
+<aside class="sidebar">
+  <div class="brand">
+    <div class="brand-logo" aria-hidden="true">
+      <svg viewBox="0 0 64 64" width="22" height="22" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M16 14h32a8 8 0 0 1 8 8v18a8 8 0 0 1-8 8H26l-10 8v-8a8 8 0 0 1-8-8V22a8 8 0 0 1 8-8Z" fill="currentColor"/>
+        <rect x="20" y="26" width="24" height="3.5" rx="1.75" fill="#0dbd8b"/>
+        <rect x="20" y="33" width="16" height="3.5" rx="1.75" fill="#0dbd8b"/>
+      </svg>
+    </div>
+    <div class="brand-text">
+      <h1>Cais</h1>
+      <span>messenger</span>
+    </div>
+  </div>
+
+  <div class="self">
+    <div class="avatar">{iniciais(nomeSelf)}</div>
+    <div class="self-info">
+      <span class="self-nome">{nomeSelf}</span>
+      <span class="self-fp" title={fingerprint || 'identidade ainda não carregada'}
+        >{fpCurto}</span
+      >
+    </div>
+    <span class="dot" class:online={true} title="servidor local ativo"></span>
+  </div>
+
+  <form class="novo" onsubmit={abrirNova}>
+    <input
+      bind:value={alvo}
+      placeholder="nome do computador"
+      aria-label="Nome do computador para conectar"
+      autocomplete="off"
+      spellcheck="false"
+    />
+    <button type="submit" disabled={buscando || !alvo.trim()}>
+      {buscando ? '…' : 'Abrir'}
+    </button>
+  </form>
+
+  {#if descobertos.length > 0}
+    <div class="secao">
+      <span>na rede</span>
+      <span class="badge">{descobertos.length}</span>
+    </div>
+    <ul class="descobertos">
+      {#each descobertos as d (d.nome + d.host)}
+        <li class="desc-item">
+          <div class="info">
+            <strong>{d.nome}</strong>
+            <span>{d.host}:{d.porta}</span>
+          </div>
+          <button class="desc-add" onclick={() => onadicionar(d)}>usar</button>
+        </li>
+      {/each}
+    </ul>
+  {/if}
+
+  <div class="secao">
+    <span>conversas</span>
+    {#if conversas.length}
+      <span class="badge">{conversas.length}</span>
+    {/if}
+  </div>
+
+  {#if conversas.length > 6}
+    <input
+      class="filtro"
+      bind:value={filtro}
+      placeholder="filtrar por nome…"
+      aria-label="Filtrar conversas por nome"
+      autocomplete="off"
+      spellcheck="false"
+    />
+  {/if}
+
+  <ul class="lista">
+    {#each visiveis as c (c.nome)}
+      <li>
+        <button
+          class="conv"
+          class:active={c.nome === atual}
+          onclick={() => onabrir(c.nome)}
+        >
+          <div class="conv-avatar">
+            <div class="avatar">{iniciais(c.nome)}</div>
+            <span class="dot" class:online={!!c.online}></span>
+          </div>
+          <div class="conv-body">
+            <div class="conv-top">
+              <span class="conv-nome">{c.nome}</span>
+              <span class="conv-hora">{c.ts ? hora(c.ts) : ''}</span>
+            </div>
+            <span class="conv-prev">{previa(c)}</span>
+          </div>
+          {#if c.nao_lidas > 0}
+            <span class="unread">{c.nao_lidas > 99 ? '99+' : c.nao_lidas}</span>
+          {/if}
+        </button>
+      </li>
+    {:else}
+      <li class="desc-item">
+        <div class="info">
+          <strong>{filtro.trim() ? 'nada encontrado' : 'nenhuma conversa'}</strong>
+          <span
+            >{filtro.trim()
+              ? `nenhum nome com “${filtro.trim()}”`
+              : 'digite o nome de uma máquina acima'}</span
+          >
+        </div>
+      </li>
+    {/each}
+  </ul>
+
+  <div class="sidebar-foot">
+    <button class="btn-ghost" onclick={onagenda}>Agenda</button>
+    <button class="btn-ghost" onclick={onconfig}>Ajustes</button>
+  </div>
+</aside>

@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 128" width="560" height="128">
+  <defs>
+    <linearGradient id="logoBubble" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#14d49e"/>
+      <stop offset="100%" stop-color="#0aa67a"/>
+    </linearGradient>
+  </defs>
+  <!-- Ícone claro com balão de chat verde à esquerda -->
+  <rect x="8" y="8" width="112" height="112" rx="26" fill="#ffffff" stroke="#d9e1eb" stroke-width="2"/>
+  <path fill="url(#logoBubble)" d="
+    M 36 30
+    H 92
+    A 14 14 0 0 1 106 44
+    V 74
+    A 14 14 0 0 1 92 88
+    H 54
+    L 36 100
+    A 2.5 2.5 0 0 1 32 98
+    V 88
+    A 14 14 0 0 1 22 74
+    V 44
+    A 14 14 0 0 1 36 30
+    Z
+  "/>
+  <!-- Linhas internas do balão de chat em branco -->
+  <rect x="38" y="50" width="52" height="6" rx="3" fill="#ffffff"/>
+  <rect x="38" y="62" width="34" height="6" rx="3" fill="#ffffff"/>
+
+  <!-- Wordmark horizontal escuro para fundo claro -->
+  <text x="144" y="83" font-family="Inter, Segoe UI, system-ui, -apple-system, sans-serif" font-size="56" letter-spacing="-1">
+    <tspan font-weight="700" fill="#111827">Cais</tspan>
+    <tspan font-weight="300" fill="#4b5563" dx="10">messenger</tspan>
+  </text>
+</svg>

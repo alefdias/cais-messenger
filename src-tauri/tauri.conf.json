@@ -1,0 +1,47 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Cais Messenger",
+  "version": "0.2.0",
+  "identifier": "br.com.cais.messenger",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Cais Messenger",
+        "width": 1180,
+        "height": 760,
+        "minWidth": 380,
+        "minHeight": 480,
+        "resizable": true,
+        "fullscreen": false,
+        "center": true,
+        "dragDropEnabled": true
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis", "msi"],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "publisher": "Cais",
+    "copyright": "Copyright (C) 2026",
+    "category": "SocialNetworking",
+    "shortDescription": "Chat P2P para rede local",
+    "longDescription": "Conversa direta entre computadores da mesma rede local, sem conta e sem servidor."
+  }
+}

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 800" width="1280" height="800" font-family="Inter, Segoe UI, sans-serif">
+  <rect width="1280" height="800" fill="#0b0f14"/>
+  <rect width="300" height="800" fill="#11161d"/>
+  <line x1="300" y1="0" x2="300" y2="800" stroke="#242f3d"/>
+  <text x="20" y="38" fill="#f3f6fa" font-size="18" font-weight="700">Cais Messenger</text>
+  <!-- Banner de erro de conexão -->
+  <rect x="340" y="280" width="900" height="160" rx="12" fill="#171e28" stroke="#e5534b"/>
+  <text x="372" y="324" fill="#e5534b" font-size="16" font-weight="700">Falha ao conectar com cozinha (192.168.1.70:47800)</text>
+  <text x="372" y="352" fill="#9aa8b8" font-size="13">Verifique se o aplicativo está aberto na outra máquina e se a porta 47800/TCP está liberada no firewall.</text>
+  <rect x="372" y="378" width="132" height="36" rx="6" fill="#0dbd8b"/>
+  <text x="438" y="401" text-anchor="middle" fill="#0b0f14" font-size="13" font-weight="700">Reconectar</text>
+</svg>
+
