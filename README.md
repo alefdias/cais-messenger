@@ -124,6 +124,19 @@ docs/                    manual, guia, chamadas, segurança, QA
 design/                  paleta, estilo e telas de referência
 ```
 
+## Rede grande (50+ máquinas)
+
+A agenda foi pensada para redes com dezenas de estações:
+
+- Cada computador precisa de um **nome único** e de um **IP fixo único**. A Agenda recusa
+  nome repetido e IP já usado por outra entrada — assim não nascem duas conversas para a
+  mesma máquina.
+- A conexão é **sob demanda**: clique no computador e o app conecta. Não há 50 conexões
+  abertas ao mesmo tempo.
+- Acima de 6 conversas aparece um **campo de filtro** na lista lateral, para achar o nome
+  digitando parte dele.
+- A lista de "na rede" (mDNS) é limitada em altura e rola; a agenda também.
+
 ## Limites conhecidos
 
 - Não funciona pela internet, entre redes diferentes ou atrás de NAT.
