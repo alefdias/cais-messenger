@@ -387,12 +387,12 @@
     onconectar={conectarContato}
     onvoz={() => abrirChamada(false)}
     onvideo={() => abrirChamada(true)}
-    onremoto={() => remoteModal?.solicitar(selecionado)}
+    onremoto={() => remoteModal?.solicitar(atual)}
   />
 
   <RemoteModal
     bind:this={remoteModal}
-    contato={selecionado}
+    contato={atual}
     onAviso={(msg) => toast(msg)}
     onErro={(msg) => toast(msg, 'erro')}
   />
