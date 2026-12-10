@@ -59,7 +59,7 @@ jobs:
         run: npm run tauri build
 
       - name: Assinar executáveis (opcional)
-        if: env.WIN_CERT_BASE64 != ''
+        if: ${{ secrets.WIN_CERT_BASE64 != '' }}
         env:
           WIN_CERT_BASE64: ${{ secrets.WIN_CERT_BASE64 }}
           WIN_CERT_PASSWORD: ${{ secrets.WIN_CERT_PASSWORD }}
