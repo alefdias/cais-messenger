@@ -137,6 +137,24 @@ A agenda foi pensada para redes com dezenas de estações:
   digitando parte dele.
 - A lista de "na rede" (mDNS) é limitada em altura e rola; a agenda também.
 
+## Publicar uma versão
+
+O workflow **Build Windows** roda a cada push em `main` e publica os arquivos como
+artifact. Para gerar um **Release** com download público:
+
+```bash
+# 1. atualize a versão em package.json, src-tauri/tauri.conf.json,
+#    src-tauri/Cargo.toml e installer/cais.iss
+# 2. atualize CHANGELOG.md
+git add -A && git commit -m "chore: Cais Messenger X.Y.Z"
+git tag vX.Y.Z
+git push origin main --tags
+```
+
+Ao receber a tag `v*`, o workflow compila, roda os testes, gera o instalador Inno
+Setup, o MSI e o `SHA256SUMS.txt`, e publica tudo em **Releases** com notas geradas
+automaticamente. Se o release já existir, os anexos são substituídos.
+
 ## Limites conhecidos
 
 - Não funciona pela internet, entre redes diferentes ou atrás de NAT.
