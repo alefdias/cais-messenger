@@ -49,15 +49,16 @@
 <aside class="sidebar">
   <div class="brand">
     <div class="brand-logo" aria-hidden="true">
-      <svg viewBox="0 0 64 64" width="22" height="22" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <path d="M16 14h32a8 8 0 0 1 8 8v18a8 8 0 0 1-8 8H26l-10 8v-8a8 8 0 0 1-8-8V22a8 8 0 0 1 8-8Z" fill="currentColor"/>
-        <rect x="20" y="26" width="24" height="3.5" rx="1.75" fill="#0dbd8b"/>
-        <rect x="20" y="33" width="16" height="3.5" rx="1.75" fill="#0dbd8b"/>
+      <svg viewBox="0 0 64 64" width="26" height="26" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M14 12h36a8 8 0 0 1 8 8v20a8 8 0 0 1-8 8H26l-10 8v-8a8 8 0 0 1-8-8V20a8 8 0 0 1 8-8Z" fill="#0dbd8b"/>
+        <line x1="23" y1="30" x2="41" y2="30" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round"/>
+        <circle cx="23" cy="30" r="4.8" fill="#ffffff"/>
+        <circle cx="41" cy="30" r="4.8" fill="#ffffff"/>
       </svg>
     </div>
     <div class="brand-text">
       <h1>PontoLAN</h1>
-      <span>messenger</span>
+      <span>rede local p2p</span>
     </div>
   </div>
 
