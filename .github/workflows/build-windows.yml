@@ -59,12 +59,15 @@ jobs:
         run: npm run tauri build
 
       - name: Assinar executáveis (opcional)
-        if: ${{ secrets.WIN_CERT_BASE64 != '' }}
         env:
           WIN_CERT_BASE64: ${{ secrets.WIN_CERT_BASE64 }}
           WIN_CERT_PASSWORD: ${{ secrets.WIN_CERT_PASSWORD }}
         shell: pwsh
         run: |
+          if (-not $env:WIN_CERT_BASE64) {
+            Write-Host "Sem certificado configurado — pulando assinatura (instalador sai sem assinatura)."
+            exit 0
+          }
           $pfx = Join-Path $env:RUNNER_TEMP 'cert.pfx'
           [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WIN_CERT_BASE64))
           ./installer/assinar.ps1 -Pfx $pfx -Senha $env:WIN_CERT_PASSWORD -Arquivo src-tauri/target/release/cais-messenger.exe
