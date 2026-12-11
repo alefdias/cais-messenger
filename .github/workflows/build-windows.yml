@@ -56,7 +56,8 @@ jobs:
       - name: Run Rust tests
         run: cargo test --manifest-path src-tauri/Cargo.toml
 
-      - name: Build Rust release binary        run: cargo build --release --manifest-path src-tauri/Cargo.toml
+      - name: Build Rust release binary
+        run: cargo build --release --manifest-path src-tauri/Cargo.toml
 
       - name: Build Tauri app
         run: npm run tauri build
