@@ -56,8 +56,7 @@ jobs:
       - name: Run Rust tests
         run: cargo test --manifest-path src-tauri/Cargo.toml
 
-      - name: Build Rust release binary
-        run: cargo build --release --manifest-path src-tauri/Cargo.toml
+      - name: Build Rust release binary        run: cargo build --release --manifest-path src-tauri/Cargo.toml
 
       - name: Build Tauri app
         run: npm run tauri build
@@ -86,7 +85,7 @@ jobs:
           if (-not $iscc) {
             $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           }
-          & $iscc "installer\cais.iss"
+          & $iscc "installer\pontolan.iss"
 
       - name: Assinar instalador (obrigatório)
         env:
