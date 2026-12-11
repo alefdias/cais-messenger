@@ -101,6 +101,7 @@ pub struct AppState {
     transferencias: Mutex<HashMap<String, Transferencia>>,
     ofertas: Mutex<HashMap<String, Oferta>>,
     descobertos: RwLock<Vec<(Descoberto, Instant)>>,
+    presencas: RwLock<HashMap<String, String>>,
     pub mdns: Mutex<Option<mdns_sd::ServiceDaemon>>,
 }
 
@@ -124,6 +125,7 @@ impl AppState {
             transferencias: Mutex::new(HashMap::new()),
             ofertas: Mutex::new(HashMap::new()),
             descobertos: RwLock::new(Vec::new()),
+            presencas: RwLock::new(HashMap::new()),
             mdns: Mutex::new(None),
         }
     }
@@ -171,6 +173,7 @@ impl AppState {
         let online = self.online();
         for c in &mut lista {
             c.online = online.iter().any(|n| n == &c.nome);
+            c.presenca = self.presenca_de(&c.nome);
         }
         Ok(lista)
     }
@@ -180,8 +183,46 @@ impl AppState {
         let online = self.online();
         for c in &mut lista {
             c.online = online.iter().any(|n| n == &c.nome);
+            c.presenca = self.presenca_de(&c.nome);
         }
         Ok(lista)
+    }
+
+    /// Presença anunciada pelo peer (disponivel | ocupado | ausente | nao_perturbe).
+    pub fn presenca_de(&self, nome: &str) -> Option<String> {
+        self.presencas
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(nome)
+            .cloned()
+    }
+
+    pub fn definir_presenca(&self, nome: &str, estado: Option<&str>) {
+        let mut mapa = self.presencas.write().unwrap_or_else(|e| e.into_inner());
+        match estado {
+            Some(e) if !e.is_empty() => {
+                mapa.insert(nome.to_string(), e.to_string());
+            }
+            _ => {
+                mapa.remove(nome);
+            }
+        }
+    }
+
+    /// Minha presença, guardada nas configurações locais.
+    pub fn presenca_local(&self) -> String {
+        self.db()
+            .obter_config("presenca")
+            .ok()
+            .flatten()
+            .filter(|v| !v.is_empty())
+            .unwrap_or_else(|| "disponivel".to_string())
+    }
+
+    pub fn anunciar_presenca(&self, estado: &str) {
+        for nome in self.online() {
+            self.enviar_json(&nome, &json!({ "type": "presence", "estado": estado }));
+        }
     }
 
     /// Enfileira um JSON para o peer. Devolve `false` quando a máquina está offline.
@@ -256,6 +297,9 @@ impl AppState {
         if let Some(atual) = peers.get(nome) {
             if atual.conn_id == conn_id {
                 peers.remove(nome);
+                drop(peers);
+                // Presença é anunciada a cada conexão; sem isso ficaria "ocupado" para sempre.
+                self.definir_presenca(nome, None);
             }
         }
     }
@@ -526,6 +570,10 @@ where
     preparar_contato(&state, &nome_remoto, &remoto.fingerprint, origem)?;
     state.emitir("presenca", json!({ "nome": nome_remoto, "online": true }));
     state.emitir("contatos", json!({}));
+    state.enviar_json(
+        &nome_remoto,
+        &json!({ "type": "presence", "estado": state.presenca_local() }),
+    );
 
     // Entrega o que ficou pendente enquanto a máquina estava offline.
     flush_fila(state.clone(), nome_remoto.clone());
@@ -731,6 +779,21 @@ async fn tratar_interno(
         "typing" => {
             let on = interno.get("on").and_then(Value::as_bool).unwrap_or(false);
             state.emitir("digitando", json!({ "nome": contato, "on": on }));
+            Vec::new()
+        }
+
+        "presence" => {
+            let estado = interno
+                .get("estado")
+                .and_then(Value::as_str)
+                .unwrap_or("disponivel")
+                .to_string();
+            state.definir_presenca(&contato, Some(&estado));
+            state.emitir(
+                "presenca",
+                json!({ "nome": contato, "online": true, "estado": estado }),
+            );
+            state.emitir("contatos", json!({}));
             Vec::new()
         }
 

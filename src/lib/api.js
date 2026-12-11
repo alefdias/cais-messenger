@@ -22,6 +22,16 @@ export const api = {
   importarContatos: (caminho) => invoke('import_contacts', { caminho }),
   configurar: (nome) => invoke('update_settings', { nome }),
   enviarArquivo: (nome, caminho) => invoke('send_file', { nome, caminho }),
+  // Arquivo ou pasta: pasta é compactada em .zip antes de sair.
+  enviarCaminho: (nome, caminho) => invoke('send_path', { nome, caminho }),
+  buscarMensagens: (termo, limite = 200) => invoke('search_messages', { termo, limite }),
+  registrarChamada: (dados) => invoke('log_call', dados),
+  chamadas: (nome = null, limite = 200) => invoke('list_calls', { nome, limite }),
+  chamadasPerdidas: () => invoke('missed_calls'),
+  marcarChamadasVistas: () => invoke('mark_calls_seen'),
+  definirPresenca: (estado) => invoke('set_presence', { estado }),
+  definirMac: (nome, mac) => invoke('set_contact_mac', { nome, mac }),
+  ligarMaquina: (nome) => invoke('wake_on_lan', { nome }),
   aceitarArquivo: (nome, id) => invoke('accept_file', { nome, id }),
   recusarArquivo: (nome, id) => invoke('reject_file', { nome, id }),
   cancelarArquivo: (nome, id) => invoke('cancel_file', { nome, id })

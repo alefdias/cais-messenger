@@ -16,15 +16,18 @@
   let nome = $state('')
   let host = $state('')
   let porta = $state(String(PORTA_PADRAO))
+  let mac = $state('')
   let editando = $state(null)
   let salvando = $state(false)
   let testando = $state(null)
+  let acordando = $state(null)
   let diagnostico = $state({})
 
   function limpar() {
     nome = ''
     host = ''
     porta = String(PORTA_PADRAO)
+    mac = ''
     editando = null
   }
 
@@ -33,6 +36,7 @@
     nome = c.nome
     host = c.host
     porta = String(c.porta ?? PORTA_PADRAO)
+    mac = c.mac || ''
   }
 
   function valido() {
@@ -49,6 +53,8 @@
       const p = Number(porta)
       if (editando) await api.atualizarContato(n, h, p)
       else await api.adicionarContato(n, h, p)
+      // O MAC fica em comando separado para não invalidar a agenda antiga.
+      await api.definirMac(n, mac.trim())
       toast(editando ? `contato ${n} atualizado` : `contato ${n} adicionado`, 'ok')
       limpar()
       await onatualizar()
@@ -80,6 +86,18 @@
       toast(err, 'erro')
     } finally {
       testando = null
+    }
+  }
+
+  async function ligar(c) {
+    acordando = c.nome
+    try {
+      await api.ligarMaquina(c.nome)
+      toast(`pacote mágico enviado para ${c.nome} — aguarde alguns segundos`, 'ok')
+    } catch (err) {
+      toast(err, 'erro')
+    } finally {
+      acordando = null
     }
   }
 
@@ -116,7 +134,7 @@
         <span class="dot" class:online={!!c.online}></span>
         <div class="info">
           <strong>{c.nome}</strong>
-          <span>{c.host}:{c.porta}</span>
+          <span>{c.host}:{c.porta}{c.mac ? ` · MAC ${c.mac}` : ''}</span>
         </div>
         {#if diagnostico[c.nome]}
           <span class="tag" class:ok={diagnostico[c.nome].ok} class:erro={!diagnostico[c.nome].ok}>
@@ -125,6 +143,14 @@
         {/if}
         <button class="btn-ghost" onclick={() => testar(c)} disabled={testando === c.nome}>
           {testando === c.nome ? '…' : 'Testar'}
+        </button>
+        <button
+          class="btn-ghost"
+          onclick={() => ligar(c)}
+          disabled={!c.mac || acordando === c.nome}
+          title={c.mac ? 'Enviar Wake-on-LAN' : 'Cadastre o MAC para ligar remotamente'}
+        >
+          {acordando === c.nome ? '…' : 'Ligar'}
         </button>
         <button class="btn-ghost" onclick={() => editar(c)}>Editar</button>
         <button class="btn-ghost perigo" onclick={() => remover(c)}>Remover</button>
@@ -161,6 +187,16 @@
         <input id="agenda-porta" bind:value={porta} inputmode="numeric" />
       </div>
     </div>
+    <div class="campo">
+      <label for="agenda-mac">MAC da placa de rede (opcional, para ligar a máquina)</label>
+      <input
+        id="agenda-mac"
+        bind:value={mac}
+        placeholder="AA:BB:CC:DD:EE:FF"
+        autocomplete="off"
+        spellcheck="false"
+      />
+    </div>
     <button class="btn primario" type="submit" disabled={!valido() || salvando}>
       {editando ? 'Salvar alterações' : 'Adicionar à agenda'}
     </button>
@@ -171,7 +207,8 @@
 
   <p class="muted" style="margin-top:14px">
     Todos os computadores usam a mesma porta (padrão 47800). Só quem recebe precisa dela
-    liberada no firewall.
+    liberada no firewall. O MAC permite ligar a máquina pela rede (Wake-on-LAN), mas ele
+    também precisa estar habilitado na BIOS e na placa de rede do outro computador.
   </p>
 
   {#snippet rodape()}

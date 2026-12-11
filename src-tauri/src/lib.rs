@@ -6,6 +6,8 @@ mod discovery;
 mod net;
 pub mod protocol;
 mod store;
+mod wol;
+mod zipar;
 
 use std::{path::PathBuf, sync::Arc};
 
@@ -42,6 +44,8 @@ fn nome_padrao() -> String {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .setup(|app| {
             let dados = pasta_dados()?;
             let identidade = Identidade::carregar_ou_criar(&dados)?;
@@ -73,6 +77,7 @@ pub fn run() {
             });
 
             discovery::iniciar(state.clone());
+            zipar::limpar_antigos();
 
             configurar_janela(app)?;
             configurar_bandeja(app)?;
@@ -104,6 +109,15 @@ pub fn run() {
             commands::accept_file,
             commands::reject_file,
             commands::cancel_file,
+            commands::search_messages,
+            commands::log_call,
+            commands::list_calls,
+            commands::missed_calls,
+            commands::mark_calls_seen,
+            commands::set_presence,
+            commands::set_contact_mac,
+            commands::wake_on_lan,
+            commands::send_path,
         ])
         .run(tauri::generate_context!())
         .expect("erro fatal ao iniciar o Cais Messenger");

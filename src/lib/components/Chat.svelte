@@ -131,6 +131,17 @@
     }
   }
 
+  // A pasta vira um .zip no backend antes de sair (mesmo protocolo de arquivo).
+  async function anexarPasta() {
+    try {
+      const escolha = await open({ directory: true, multiple: false, title: 'Escolher pasta' })
+      if (!escolha) return
+      await onarquivo(Array.isArray(escolha) ? escolha[0] : escolha)
+    } catch {
+      // idem
+    }
+  }
+
   function pct(m) {
     const p = progressos[m.id]
     if (!p) return null
@@ -323,6 +334,15 @@
         aria-label="Anexar arquivo"
       >
         +
+      </button>
+      <button
+        type="button"
+        class="btn-anexo"
+        onclick={anexarPasta}
+        title="Enviar uma pasta inteira (vira um .zip)"
+        aria-label="Enviar uma pasta"
+      >
+        📁
       </button>
       <textarea
         bind:this={area}

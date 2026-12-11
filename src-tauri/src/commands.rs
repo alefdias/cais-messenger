@@ -16,7 +16,8 @@ use crate::{
     discovery,
     net::{self, AppState, Descoberto},
     protocol,
-    store::{Contato, Conversa, Mensagem},
+    store::{Chamada, Contato, Conversa, Mensagem},
+    wol, zipar,
 };
 
 type Estado<'a> = State<'a, Arc<AppState>>;
@@ -65,6 +66,9 @@ pub(crate) struct Status {
     versao: String,
     online: usize,
     dados: String,
+    /// disponivel | ocupado | ausente | nao_perturbe
+    presenca: String,
+    chamadas_perdidas: i64,
 }
 
 #[tauri::command]
@@ -77,6 +81,8 @@ pub fn status(state: Estado<'_>) -> Res<Status> {
         versao: env!("CARGO_PKG_VERSION").to_string(),
         online: state.online().len(),
         dados: state.dados.to_string_lossy().to_string(),
+        presenca: state.presenca_local(),
+        chamadas_perdidas: state.db().chamadas_nao_vistas().unwrap_or(0),
     })
 }
 
@@ -379,6 +385,8 @@ pub(crate) struct ContatoArquivo {
     host: String,
     #[serde(default)]
     porta: Option<u16>,
+    #[serde(default)]
+    mac: Option<String>,
 }
 
 #[tauri::command]
@@ -390,6 +398,7 @@ pub fn export_contacts(state: Estado<'_>) -> Res<Exportado> {
             nome: c.nome,
             host: c.host,
             porta: Some(c.porta),
+            mac: c.mac,
         });
     }
 
@@ -436,6 +445,11 @@ pub fn import_contacts(state: Estado<'_>, caminho: String) -> Res<Value> {
             .salvar_contato(contato.nome.trim(), contato.host.trim(), porta)
             .is_ok()
         {
+            let mac = contato.mac.unwrap_or_default();
+            let mac = mac.trim();
+            if !mac.is_empty() && wol::normalizar_mac(mac).is_ok() {
+                let _ = state.db().definir_mac(contato.nome.trim(), Some(mac));
+            }
             importados += 1;
         }
     }
@@ -483,6 +497,177 @@ pub async fn reject_file(state: Estado<'_>, nome: String, id: String) -> Res<()>
 pub async fn cancel_file(state: Estado<'_>, nome: String, id: String) -> Res<()> {
     let st = state.inner().clone();
     net::cancelar_arquivo(&st, &nome, &id).await.map_err(erro)
+}
+
+// ---------------------------------------------------------------- histórico
+
+/// Busca no histórico inteiro (todas as conversas), não só no que a tela tem.
+#[tauri::command]
+pub fn search_messages(state: Estado<'_>, termo: String, limite: Option<u32>) -> Res<Vec<Mensagem>> {
+    let limite = limite.unwrap_or(200);
+    state
+        .db()
+        .buscar_mensagens(&termo, limite)
+        .map_err(erro)
+}
+
+// ----------------------------------------------------------------- chamadas
+
+/// Registra uma chamada no histórico. `status` aceita `atendida`, `perdida`,
+/// `recusada` e `falhou`; `duracao` é em segundos.
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+pub fn log_call(
+    state: Estado<'_>,
+    contato: String,
+    video: bool,
+    direcao: String,
+    status: String,
+    inicio: Option<i64>,
+    duracao: Option<i64>,
+) -> Res<Chamada> {
+    let contato = contato.trim().to_string();
+    validar_nome(&contato)?;
+
+    let direcao = match direcao.as_str() {
+        "enviada" | "recebida" => direcao,
+        _ => return Err("direção da chamada inválida".into()),
+    };
+    let status = match status.as_str() {
+        "atendida" | "perdida" | "recusada" | "falhou" => status,
+        _ => return Err("situação da chamada inválida".into()),
+    };
+
+    let chamada = Chamada {
+        id: uuid::Uuid::new_v4().to_string(),
+        contato,
+        video,
+        direcao,
+        status,
+        inicio: inicio.unwrap_or_else(protocol::agora_ms),
+        duracao: duracao.unwrap_or(0).clamp(0, 24 * 60 * 60),
+    };
+
+    state.db().registrar_chamada(&chamada).map_err(erro)?;
+    state.emitir("chamadas", json!({ "perdidas": state.db().chamadas_nao_vistas().unwrap_or(0) }));
+    Ok(chamada)
+}
+
+#[tauri::command]
+pub fn list_calls(
+    state: Estado<'_>,
+    nome: Option<String>,
+    limite: Option<u32>,
+) -> Res<Vec<Chamada>> {
+    let limite = limite.unwrap_or(200);
+    state
+        .db()
+        .chamadas(nome.as_deref().map(str::trim), limite)
+        .map_err(erro)
+}
+
+#[tauri::command]
+pub fn missed_calls(state: Estado<'_>) -> Res<i64> {
+    state.db().chamadas_nao_vistas().map_err(erro)
+}
+
+#[tauri::command]
+pub fn mark_calls_seen(state: Estado<'_>) -> Res<()> {
+    state.db().marcar_chamadas_vistas().map_err(erro)?;
+    state.emitir("chamadas", json!({ "perdidas": 0 }));
+    Ok(())
+}
+
+// ----------------------------------------------------------------- presença
+
+const PRESENCAS: [&str; 4] = ["disponivel", "ocupado", "ausente", "nao_perturbe"];
+
+#[tauri::command]
+pub fn set_presence(state: Estado<'_>, estado: String) -> Res<()> {
+    let estado = estado.trim().to_lowercase();
+    if !PRESENCAS.contains(&estado.as_str()) {
+        return Err("status inválido".into());
+    }
+
+    state.db().definir_config("presenca", &estado).map_err(erro)?;
+    state.anunciar_presenca(&estado);
+    state.emitir(
+        "presenca",
+        json!({ "nome": state.nome_local(), "online": true, "estado": estado }),
+    );
+    Ok(())
+}
+
+// ------------------------------------------------------------- Wake-on-LAN
+
+/// Grava (ou apaga, se vazio) o MAC usado para ligar a máquina remotamente.
+#[tauri::command]
+pub fn set_contact_mac(state: Estado<'_>, nome: String, mac: Option<String>) -> Res<()> {
+    let nome = nome.trim();
+    validar_nome(nome)?;
+
+    let mac = mac.unwrap_or_default();
+    let mac = mac.trim();
+    if !mac.is_empty() {
+        // Valida antes de gravar: um MAC torto só falharia na hora de ligar.
+        wol::normalizar_mac(mac).map_err(erro)?;
+    }
+
+    let salvar = if mac.is_empty() { None } else { Some(mac) };
+    state.db().definir_mac(nome, salvar).map_err(erro)?;
+    state.emitir("contatos", json!({}));
+    Ok(())
+}
+
+/// Envia o pacote mágico para o MAC cadastrado na agenda.
+#[tauri::command]
+pub fn wake_on_lan(state: Estado<'_>, nome: String) -> Res<()> {
+    let nome = nome.trim();
+
+    let mac = state
+        .db()
+        .mac_de(nome)
+        .map_err(erro)?
+        .ok_or_else(|| {
+            format!("{nome} não tem MAC cadastrado — abra a agenda e informe o MAC da placa")
+        })?;
+
+    let host = state
+        .db()
+        .contato(nome)
+        .map_err(erro)?
+        .map(|c| c.host)
+        .filter(|h| !h.trim().is_empty());
+
+    wol::acordar(&mac, host.as_deref()).map_err(erro)
+}
+
+// ------------------------------------------------------------ envio de pasta
+
+/// Envia arquivo ou pasta. Pasta vira um `.zip` temporário (sem compressão) e
+/// segue o mesmo protocolo de arquivo — o destinatário recebe um `.zip` normal.
+#[tauri::command]
+pub async fn send_path(state: Estado<'_>, nome: String, caminho: String) -> Res<Mensagem> {
+    let st = state.inner().clone();
+
+    let metadados = tokio::fs::metadata(&caminho)
+        .await
+        .with_context(|| format!("não encontrei {caminho}"))
+        .map_err(erro)?;
+
+    let alvo = if metadados.is_dir() {
+        let origem = PathBuf::from(&caminho);
+        tauri::async_runtime::spawn_blocking(move || zipar::pasta_para_zip(&origem))
+            .await
+            .map_err(erro)?
+            .map_err(erro)?
+    } else {
+        PathBuf::from(&caminho)
+    };
+
+    net::oferecer_arquivo(&st, &nome, &alvo.to_string_lossy())
+        .await
+        .map_err(erro)
 }
 
 #[cfg(test)]

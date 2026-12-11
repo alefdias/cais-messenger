@@ -10,7 +10,8 @@
     onnova = () => {},
     onagenda = () => {},
     onconfig = () => {},
-    onadicionar = () => {}
+    onadicionar = () => {},
+    onstatus = () => {}
   } = $props()
 
   let alvo = $state('')
@@ -20,12 +21,26 @@
   const coresStatus = {
     disponivel: '#0dbd8b',
     ocupado: '#dc2626',
-    ausente: '#d97706'
+    ausente: '#d97706',
+    nao_perturbe: '#7c3aed'
+  }
+
+  const rotulosPresenca = {
+    disponivel: 'disponível',
+    ocupado: 'ocupado',
+    ausente: 'ausente',
+    nao_perturbe: 'não perturbe'
   }
 
   function mudarStatus(e) {
     meuStatus = e.target.value
     localStorage.setItem('pontolan_status', meuStatus)
+    // Anuncia para quem está conectado (e para quem conectar depois).
+    onstatus(meuStatus)
+  }
+
+  function corPresenca(p) {
+    return coresStatus[p] || '#94a3b8'
   }
   let filtro = $state('')
 
@@ -53,6 +68,9 @@
   }
 
   function previa(c) {
+    if (c.online && c.presenca && c.presenca !== 'disponivel') {
+      return rotulosPresenca[c.presenca] || c.presenca
+    }
     if (c.previa) return c.previa
     return c.online ? 'online — pronto para conversar' : 'offline'
   }
@@ -90,6 +108,7 @@
         <option value="disponivel">Disponível</option>
         <option value="ocupado">Ocupado</option>
         <option value="ausente">Ausente</option>
+        <option value="nao_perturbe">Não perturbe</option>
       </select>
     </div>
     <span
@@ -158,7 +177,11 @@
         >
           <div class="conv-avatar">
             <div class="avatar">{iniciais(c.nome)}</div>
-            <span class="dot" class:online={!!c.online}></span>
+            <span
+              class="dot"
+              class:online={!!c.online}
+              style={c.online ? `background:${corPresenca(c.presenca)}` : ''}
+            ></span>
           </div>
           <div class="conv-body">
             <div class="conv-top">

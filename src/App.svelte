@@ -12,6 +12,7 @@
   import NavRail from './lib/components/NavRail.svelte'
   import Chamadas from './lib/components/Chamadas.svelte'
   import Busca from './lib/components/Busca.svelte'
+  import Atualizacao from './lib/components/Atualizacao.svelte'
   import { tocarSom } from './lib/sound.js'
   import { api } from './lib/api.js'
 
@@ -250,6 +251,7 @@
       direcao: 'enviada',
       inicio: Date.now(),
       atendida: false,
+      atendidaEm: null,
       motivo: null
     }
 
@@ -271,16 +273,19 @@
     chamadaInfo = null
     if (!info) return
 
+    // O motivo pode vir do botão (recusar) ou do sinal recebido do outro lado.
+    const razao = motivo || info.motivo
+    const inicioContagem = info.atendidaEm || info.inicio
     const duracao = info.atendida
-      ? Math.max(1, Math.round((Date.now() - info.inicio) / 1000))
+      ? Math.max(1, Math.round((Date.now() - inicioContagem) / 1000))
       : 0
     const status = info.atendida
       ? 'atendida'
       : info.direcao === 'recebida'
-        ? motivo === 'recusada'
+        ? razao === 'recusada'
           ? 'recusada'
           : 'perdida'
-        : motivo === 'recusada'
+        : razao === 'recusada'
           ? 'recusada'
           : 'falhou'
 
@@ -304,7 +309,10 @@
     chamadaComVideo = video
     chamadaRecebida = null
     chamadaAtiva = true
-    if (chamadaInfo) chamadaInfo.atendida = true
+    if (chamadaInfo) {
+      chamadaInfo.atendida = true
+      chamadaInfo.atendidaEm = Date.now()
+    }
   }
 
   onMount(() => {
@@ -446,6 +454,7 @@
               direcao: 'recebida',
               inicio: Date.now(),
               atendida: false,
+              atendidaEm: null,
               motivo: null
             }
             return
@@ -646,6 +655,8 @@
   }}
   {toast}
 />
+
+<Atualizacao />
 
 <div class="toasts" aria-live="polite">
   {#each toasts as t (t.id)}

@@ -59,8 +59,18 @@ jobs:
       - name: Build Rust release binary
         run: cargo build --release --manifest-path src-tauri/Cargo.toml
 
-      - name: Build Tauri app
-        run: npm run tauri build
+      - name: Build Tauri app (gera o instalador do auto-update)
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            # PR de fork não recebe secrets: compila sem artefato de auto-update.
+            npm run tauri build -- --config '{"bundle":{"createUpdaterArtifacts":false}}'
+          else
+            npm run tauri build
+          fi
 
       - name: Assinar executável (obrigatório)
         env:
@@ -113,6 +123,42 @@ jobs:
             "$hash  $($_.Name)"
           } | Set-Content -Path $outFile -Encoding UTF8
 
+      - name: Gerar latest.json (auto-update)
+        if: github.event_name != 'pull_request'
+        shell: pwsh
+        run: |
+          $conf = Get-Content "src-tauri/tauri.conf.json" -Raw | ConvertFrom-Json
+          $versao = $conf.version
+          $setup = Get-ChildItem "src-tauri/target/release/bundle/nsis/*-setup.exe" | Select-Object -First 1
+          if (-not $setup) {
+            Write-Error "Instalador NSIS não encontrado — sem ele não há auto-update."
+            exit 1
+          }
+          $sigPath = "$($setup.FullName).sig"
+          if (-not (Test-Path $sigPath)) {
+            Write-Error "Assinatura $sigPath ausente — verifique TAURI_SIGNING_PRIVATE_KEY."
+            exit 1
+          }
+          if ($env:GITHUB_REF -like "refs/tags/v*") {
+            $tag = $env:GITHUB_REF_NAME
+          } else {
+            $tag = "v$versao"
+          }
+          $assinatura = (Get-Content $sigPath -Raw).Trim()
+          $url = "https://github.com/${{ github.repository }}/releases/download/$tag/$($setup.Name)"
+          $doc = [ordered]@{
+            version = $versao
+            notes = "PontoLAN $versao"
+            pub_date = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+            platforms = [ordered]@{
+              "windows-x86_64" = [ordered]@{ signature = $assinatura; url = $url }
+            }
+          }
+          $json = $doc | ConvertTo-Json -Depth 6
+          New-Item -ItemType Directory -Force -Path "dist-installer" | Out-Null
+          [IO.File]::WriteAllText("$PWD/dist-installer/latest.json", $json, [Text.UTF8Encoding]::new($false))
+          Write-Host "latest.json -> $url"
+
       - name: Upload Windows installers and binary
         uses: actions/upload-artifact@v4
         with:
@@ -121,8 +167,9 @@ jobs:
             dist-installer/PontoLAN-Setup-*.exe
             dist-installer/SHA256SUMS.txt
             src-tauri/target/release/cais-messenger.exe
-            src-tauri/target/release/bundle/nsis/*.exe
+            src-tauri/target/release/bundle/nsis/*-setup.exe
             src-tauri/target/release/bundle/msi/*.msi
+            dist-installer/latest.json
           if-no-files-found: warn
 
       - name: Publicar no Releases
@@ -135,11 +182,13 @@ jobs:
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             TAG="${GITHUB_REF_NAME}"
           else
-            TAG="v0.2.0"
+            TAG="v$(node -p "require('./src-tauri/tauri.conf.json').version")"
           fi
           ASSETS=(
             dist-installer/PontoLAN-Setup-*.exe
+            dist-installer/latest.json
             dist-installer/SHA256SUMS.txt
+            src-tauri/target/release/bundle/nsis/*-setup.exe
             src-tauri/target/release/bundle/msi/*.msi
           )
           if gh release view "$TAG" >/dev/null 2>&1; then

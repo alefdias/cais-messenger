@@ -37,6 +37,11 @@ pub struct Contato {
     pub online: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fingerprint: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mac: Option<String>,
+    /// disponivel | ocupado | ausente | nao_perturbe
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub presenca: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -46,6 +51,21 @@ pub struct Conversa {
     pub nao_lidas: i64,
     pub previa: String,
     pub ts: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub presenca: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Chamada {
+    pub id: String,
+    pub contato: String,
+    pub video: bool,
+    /// `enviada` (eu liguei) ou `recebida`
+    pub direcao: String,
+    /// `atendida`, `perdida`, `recusada`, `falhou`
+    pub status: String,
+    pub inicio: i64,
+    pub duracao: i64,
 }
 
 pub struct Store {
@@ -99,8 +119,32 @@ impl Store {
 
             CREATE INDEX IF NOT EXISTS idx_messages_pendentes
                 ON messages (contato, status);
+
+            CREATE TABLE IF NOT EXISTS calls (
+                id      TEXT PRIMARY KEY,
+                contato TEXT NOT NULL,
+                video   INTEGER NOT NULL DEFAULT 0,
+                direcao TEXT NOT NULL,
+                status  TEXT NOT NULL,
+                inicio  INTEGER NOT NULL,
+                duracao INTEGER NOT NULL DEFAULT 0,
+                vista   INTEGER NOT NULL DEFAULT 0
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_calls_inicio
+                ON calls (inicio DESC);
             "#,
         )?;
+
+        // Migração leve: `mac` entrou depois da 0.2.0 e pode não existir.
+        let tem_mac = self
+            .conn
+            .prepare("SELECT 1 FROM pragma_table_info('contacts') WHERE name = 'mac'")?
+            .exists([])?;
+        if !tem_mac {
+            self.conn
+                .execute("ALTER TABLE contacts ADD COLUMN mac TEXT", [])?;
+        }
         Ok(())
     }
 
@@ -126,7 +170,7 @@ impl Store {
     pub fn contatos(&self) -> Result<Vec<Contato>> {
         let mut stmt = self
             .conn
-            .prepare("SELECT nome, host, porta, fingerprint FROM contacts ORDER BY nome")?;
+            .prepare("SELECT nome, host, porta, fingerprint, mac FROM contacts ORDER BY nome")?;
         let linhas = stmt
             .query_map([], |r| {
                 Ok(Contato {
@@ -134,6 +178,8 @@ impl Store {
                     host: r.get(1)?,
                     porta: r.get::<_, i64>(2)? as u16,
                     fingerprint: r.get(3)?,
+                    mac: r.get(4)?,
+                    presenca: None,
                     online: false,
                 })
             })?
@@ -145,7 +191,7 @@ impl Store {
         let contato = self
             .conn
             .query_row(
-                "SELECT nome, host, porta, fingerprint FROM contacts WHERE nome = ?1",
+                "SELECT nome, host, porta, fingerprint, mac FROM contacts WHERE nome = ?1",
                 [nome],
                 |r| {
                     Ok(Contato {
@@ -153,6 +199,8 @@ impl Store {
                         host: r.get(1)?,
                         porta: r.get::<_, i64>(2)? as u16,
                         fingerprint: r.get(3)?,
+                        mac: r.get(4)?,
+                        presenca: None,
                         online: false,
                     })
                 },
@@ -234,6 +282,7 @@ impl Store {
                     nao_lidas: r.get(5)?,
                     previa: montar_previa(tipo, texto, arquivo),
                     ts: r.get(4)?,
+                    presenca: None,
                 })
             })?
             .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -339,6 +388,115 @@ impl Store {
             .query_map([contato], linha_para_mensagem)?
             .collect::<rusqlite::Result<Vec<_>>>()?;
         Ok(linhas)
+    }
+
+    /// Busca no histórico completo (todas as conversas), não só no que a tela carregou.
+    pub fn buscar_mensagens(&self, termo: &str, limite: u32) -> Result<Vec<Mensagem>> {
+        let termo = termo.trim();
+        if termo.is_empty() {
+            return Ok(Vec::new());
+        }
+        let limite = limite.clamp(1, 500) as i64;
+        let padrao = format!(
+            "%{}%",
+            termo
+                .replace('\\', "\\\\")
+                .replace('%', "\\%")
+                .replace('_', "\\_")
+        );
+        let mut stmt = self.conn.prepare(
+            r#"
+            SELECT id, contato, direcao, tipo, texto, ts, status, arquivo
+              FROM messages
+             WHERE texto LIKE ?1 ESCAPE '\' OR arquivo LIKE ?1 ESCAPE '\'
+             ORDER BY ts DESC, rowid DESC
+             LIMIT ?2
+            "#,
+        )?;
+        let linhas = stmt
+            .query_map(params![padrao, limite], linha_para_mensagem)?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(linhas)
+    }
+
+    pub fn registrar_chamada(&self, c: &Chamada) -> Result<()> {
+        self.conn.execute(
+            "INSERT INTO calls (id, contato, video, direcao, status, inicio, duracao, vista)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 0)",
+            params![
+                c.id,
+                c.contato,
+                i64::from(c.video),
+                c.direcao,
+                c.status,
+                c.inicio,
+                c.duracao
+            ],
+        )?;
+        Ok(())
+    }
+
+    pub fn chamadas(&self, contato: Option<&str>, limite: u32) -> Result<Vec<Chamada>> {
+        let limite = limite.clamp(1, 500) as i64;
+        let mut stmt = self.conn.prepare(
+            r#"
+            SELECT id, contato, video, direcao, status, inicio, duracao
+              FROM calls
+             WHERE (?1 IS NULL OR contato = ?1)
+             ORDER BY inicio DESC
+             LIMIT ?2
+            "#,
+        )?;
+        let linhas = stmt
+            .query_map(params![contato, limite], |r| {
+                Ok(Chamada {
+                    id: r.get(0)?,
+                    contato: r.get(1)?,
+                    video: r.get::<_, i64>(2)? != 0,
+                    direcao: r.get(3)?,
+                    status: r.get(4)?,
+                    inicio: r.get(5)?,
+                    duracao: r.get(6)?,
+                })
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(linhas)
+    }
+
+    /// Quantas chamadas perdidas ainda não foram vistas (badge do menu).
+    pub fn chamadas_nao_vistas(&self) -> Result<i64> {
+        let total = self.conn.query_row(
+            "SELECT COUNT(*) FROM calls WHERE status = 'perdida' AND vista = 0",
+            [],
+            |r| r.get::<_, i64>(0),
+        )?;
+        Ok(total)
+    }
+
+    pub fn marcar_chamadas_vistas(&self) -> Result<()> {
+        self.conn
+            .execute("UPDATE calls SET vista = 1 WHERE status = 'perdida'", [])?;
+        Ok(())
+    }
+
+    pub fn definir_mac(&self, nome: &str, mac: Option<&str>) -> Result<()> {
+        let mac = mac.map(str::trim).filter(|m| !m.is_empty());
+        self.conn.execute(
+            "UPDATE contacts SET mac = ?2 WHERE nome = ?1",
+            params![nome, mac],
+        )?;
+        Ok(())
+    }
+
+    pub fn mac_de(&self, nome: &str) -> Result<Option<String>> {
+        let mac = self
+            .conn
+            .query_row("SELECT mac FROM contacts WHERE nome = ?1", [nome], |r| {
+                r.get::<_, Option<String>>(0)
+            })
+            .optional()?
+            .flatten();
+        Ok(mac)
     }
 }
 
@@ -482,6 +640,92 @@ mod testes {
         store.inserir_mensagem(&m).unwrap();
 
         assert_eq!(store.conversas().unwrap()[0].previa, "📎 nota.pdf");
+    }
+
+    #[test]
+    fn busca_encontra_texto_em_qualquer_conversa() {
+        let (store, _) = store_temporario();
+        store.salvar_contato("farmacia", "192.168.1.66", 47800).unwrap();
+        store.salvar_contato("cozinha", "192.168.1.67", 47800).unwrap();
+
+        let mut a = texto("m1", "recebida", 10);
+        a.texto = "pedido 50% de desconto".into();
+        store.inserir_mensagem(&a).unwrap();
+
+        let mut b = texto("m2", "enviada", 20);
+        b.contato = "cozinha".into();
+        b.texto = "nota fiscal pronta".into();
+        store.inserir_mensagem(&b).unwrap();
+
+        let achados = store.buscar_mensagens("nota", 50).unwrap();
+        assert_eq!(achados.len(), 1);
+        assert_eq!(achados[0].contato, "cozinha");
+
+        // O `%` do texto é literal, não curinga.
+        let literais = store.buscar_mensagens("50%", 50).unwrap();
+        assert_eq!(literais.len(), 1);
+
+        assert!(store.buscar_mensagens("   ", 50).unwrap().is_empty());
+    }
+
+    #[test]
+    fn chamadas_perdidas_contam_e_somem_ao_marcar_vistas() {
+        let (store, _) = store_temporario();
+        store.salvar_contato("farmacia", "192.168.1.66", 47800).unwrap();
+
+        for (i, (direcao, status)) in [
+            ("recebida", "perdida"),
+            ("recebida", "perdida"),
+            ("enviada", "atendida"),
+        ]
+        .iter()
+        .enumerate()
+        {
+            store
+                .registrar_chamada(&Chamada {
+                    id: format!("c{i}"),
+                    contato: "farmacia".into(),
+                    video: i == 2,
+                    direcao: (*direcao).into(),
+                    status: (*status).into(),
+                    inicio: 1000 + i as i64,
+                    duracao: if *status == "atendida" { 42 } else { 0 },
+                })
+                .unwrap();
+        }
+
+        assert_eq!(store.chamadas_nao_vistas().unwrap(), 2);
+
+        let lista = store.chamadas(Some("farmacia"), 10).unwrap();
+        assert_eq!(lista.len(), 3);
+        assert_eq!(lista[0].id, "c2"); // mais recente primeiro
+        assert!(lista[0].video);
+        assert_eq!(lista[0].duracao, 42);
+
+        store.marcar_chamadas_vistas().unwrap();
+        assert_eq!(store.chamadas_nao_vistas().unwrap(), 0);
+        assert_eq!(store.chamadas(None, 10).unwrap().len(), 3);
+    }
+
+    #[test]
+    fn mac_vai_e_volta_pelo_contato() {
+        let (store, _) = store_temporario();
+        store.salvar_contato("farmacia", "192.168.1.66", 47800).unwrap();
+
+        assert!(store.mac_de("farmacia").unwrap().is_none());
+        store.definir_mac("farmacia", Some("AA:BB:CC:01:02:03")).unwrap();
+        assert_eq!(
+            store.mac_de("farmacia").unwrap().as_deref(),
+            Some("AA:BB:CC:01:02:03")
+        );
+        assert_eq!(
+            store.contato("farmacia").unwrap().unwrap().mac.as_deref(),
+            Some("AA:BB:CC:01:02:03")
+        );
+
+        // Vazio apaga.
+        store.definir_mac("farmacia", Some("  ")).unwrap();
+        assert!(store.mac_de("farmacia").unwrap().is_none());
     }
 
     fn temp_store() -> (Store, std::path::PathBuf) {

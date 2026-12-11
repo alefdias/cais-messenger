@@ -271,7 +271,7 @@
       api.enviarSinalChamada(par, { tipo: 'reject' }).catch(() => {})
     }
     limpar()
-    onEncerrar?.()
+    onEncerrar?.('recusada')
   }
 
   // Fecha apenas a mídia/peer, preservando a fila de ICE (usado ao atender).
