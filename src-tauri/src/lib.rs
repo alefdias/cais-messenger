@@ -98,6 +98,7 @@ pub fn run() {
             commands::call_signal,
             commands::remote_signal,
             commands::remote_input,
+            commands::save_clipboard_image,
             commands::mark_read,
             commands::diagnose,
             commands::discovered,

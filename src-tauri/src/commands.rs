@@ -268,6 +268,16 @@ pub fn remote_input(state: Estado<'_>, nome: String, evento: Value) -> Res<()> {
 }
 
 #[tauri::command]
+pub fn save_clipboard_image(bytes: Vec<u8>) -> Res<String> {
+    let dir = std::env::temp_dir().join("pontolan-prints");
+    std::fs::create_dir_all(&dir).map_err(|e| format!("erro criando pasta: {e}"))?;
+    let nome = format!("print-{}.png", chrono::Local::now().format("%Y%m%d-%H%M%S"));
+    let caminho = dir.join(nome);
+    std::fs::write(&caminho, &bytes).map_err(|e| format!("erro salvando print: {e}"))?;
+    Ok(caminho.to_string_lossy().to_string())
+}
+
+#[tauri::command]
 pub fn mark_read(state: Estado<'_>, nome: String) -> Res<()> {
     state.db().marcar_lido(&nome).map_err(erro)?;
     Ok(())

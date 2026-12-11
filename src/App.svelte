@@ -9,6 +9,7 @@
   import CallModal from './lib/components/CallModal.svelte'
   import GroupCallModal from './lib/components/GroupCallModal.svelte'
   import OnboardingModal from './lib/components/OnboardingModal.svelte'
+  import BroadcastModal from './lib/components/BroadcastModal.svelte'
   import RemoteModal from './lib/components/RemoteModal.svelte'
   import NavRail from './lib/components/NavRail.svelte'
   import Chamadas from './lib/components/Chamadas.svelte'
@@ -30,6 +31,7 @@
   let agendaAberta = $state(false)
   let configAberta = $state(false)
   let onboardingAberto = $state(false)
+  let broadcastAberto = $state(false)
   let chamadaAtiva = $state(false)
   let chamadaRecebida = $state(null)
   let chamadaComVideo = $state(true)
@@ -526,6 +528,7 @@
     onBusca={abrirBusca}
     onAgenda={() => (agendaAberta = true)}
     onGrupo={() => groupCallModal?.abrirSeletor()}
+    onBroadcast={() => (broadcastAberto = true)}
     onSom={() => {
       somAtivo = !somAtivo
       localStorage.setItem('cais_som', somAtivo ? '1' : '0')
@@ -644,6 +647,14 @@
     onboardingAberto = false
     carregarBase()
   }}
+  {toast}
+/>
+
+<BroadcastModal
+  aberto={broadcastAberto}
+  {contatos}
+  onfechar={() => (broadcastAberto = false)}
+  onenviado={carregarBase}
   {toast}
 />
 

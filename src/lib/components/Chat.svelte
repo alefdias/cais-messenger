@@ -1,6 +1,8 @@
 <script>
   import { tick } from 'svelte'
   import { open } from '@tauri-apps/plugin-dialog'
+  import { convertFileSrc } from '@tauri-apps/api/core'
+  import { api } from '../api.js'
   import { chaveDia, dia, hora, iniciais, porcento, rotuloStatus, tamanho } from '../format.js'
 
   let {
@@ -26,6 +28,84 @@
   let buscaAberta = $state(false)
   let termoBusca = $state('')
   let buscaEl = $state(null)
+  let respondendo = $state(null)
+  let imagemAmpliada = $state(null)
+  let rapidasAberto = $state(false)
+  let novaRapida = $state('')
+  let respostasRapidas = $state(
+    (() => {
+      try {
+        const salvo = JSON.parse(localStorage.getItem('pontolan_rapidas') || 'null')
+        if (Array.isArray(salvo) && salvo.length) return salvo
+      } catch {}
+      return [
+        'Recebido, já estou verificando 👍',
+        'Pode enviar!',
+        'Pedido pronto ✅',
+        'Já estou indo'
+      ]
+    })()
+  )
+
+  function ehImagem(arq) {
+    const n = (arq?.nome || arq?.caminho || '').toLowerCase()
+    return /\.(png|jpe?g|gif|webp|bmp)$/.test(n) && !!arq?.caminho
+  }
+
+  function urlImagem(caminho) {
+    try {
+      return convertFileSrc(caminho)
+    } catch {
+      return ''
+    }
+  }
+
+  const reacoesPorMsg = $derived.by(() => {
+    const mapa = {}
+    for (const m of mensagens) {
+      const match = (m.texto || '').match(/^\[react:([^:]+):(.+)\]$/)
+      if (match) {
+        const [, alvoId, emoji] = match
+        if (!mapa[alvoId]) mapa[alvoId] = {}
+        mapa[alvoId][emoji] = (mapa[alvoId][emoji] || 0) + 1
+      }
+    }
+    return mapa
+  })
+
+  function reagir(msgId, emoji) {
+    onenviar(`[react:${msgId}:${emoji}]`)
+  }
+
+  function salvarRapidas(lista) {
+    respostasRapidas = lista
+    localStorage.setItem('pontolan_rapidas', JSON.stringify(lista))
+  }
+
+  function adicionarRapida() {
+    const v = novaRapida.trim()
+    if (!v) return
+    salvarRapidas([...respostasRapidas, v])
+    novaRapida = ''
+  }
+
+  async function aoColar(e) {
+    const items = e.clipboardData?.items
+    if (!items) return
+    for (const item of items) {
+      if (item.type && item.type.startsWith('image/')) {
+        e.preventDefault()
+        const file = item.getAsFile()
+        if (!file) return
+        try {
+          const buf = await file.arrayBuffer()
+          const caminho = await api.salvarPrint(Array.from(new Uint8Array(buf)))
+          await onarquivo(caminho)
+        } catch {}
+        return
+      }
+    }
+  }
 
   function onTeclaJanela(e) {
     if (!nome) return
@@ -99,10 +179,18 @@
     const t = texto.trim()
     if (!t || enviando) return
     enviando = true
+    const corpo = respondendo
+      ? `> ${(respondendo.texto || respondendo.arquivo?.nome || '').slice(0, 80).replace(/\n/g, ' ')}\n${t}`
+      : t
     texto = ''
+    const anterior = respondendo
+    respondendo = null
     try {
-      const ok = await onenviar(t)
-      if (!ok) texto = t
+      const ok = await onenviar(corpo)
+      if (!ok) {
+        texto = t
+        respondendo = anterior
+      }
     } finally {
       enviando = false
       await tick()
@@ -251,6 +339,7 @@
 
     <div class="mensagens" bind:this={lista}>
       {#each itens.filter((it) => {
+        if (it.tipo !== 'dia' && /^\[react:[^:]+:.+\]$/.test(it.m.texto || '')) return false
         const q = termoBusca.trim().toLowerCase()
         if (!q) return true
         if (it.tipo === 'dia') return false
@@ -264,9 +353,25 @@
           <div class="dia">{it.titulo}</div>
         {:else}
           {@const m = it.m}
+          {@const reacoes = reacoesPorMsg[m.id] || {}}
           <div class="msg-row" class:out={m.direcao === 'enviada'}>
             <div class="bubble" class:out={m.direcao === 'enviada'} class:in={m.direcao === 'recebida'}>
+              <div class="msg-hover-bar">
+                <button type="button" onclick={() => reagir(m.id, '👍')} title="Curtir">👍</button>
+                <button type="button" onclick={() => reagir(m.id, '✅')} title="Confirmado">✅</button>
+                <button type="button" onclick={() => reagir(m.id, '👀')} title="Visto">👀</button>
+                <button type="button" onclick={() => { respondendo = m; area?.focus() }} title="Responder">↩</button>
+              </div>
               {#if m.tipo === 'arquivo' && m.arquivo}
+                {#if ehImagem(m.arquivo)}
+                  <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_noninteractive_element_interactions -->
+                  <img
+                    src={urlImagem(m.arquivo.caminho)}
+                    alt={m.arquivo.nome}
+                    class="msg-img-preview"
+                    onclick={() => (imagemAmpliada = urlImagem(m.arquivo.caminho))}
+                  />
+                {/if}
                 <div class="arquivo-card">
                   <div class="arquivo-icone">📄</div>
                   <div class="arquivo-info">
@@ -283,8 +388,21 @@
                     {/if}
                   </div>
                 </div>
+              {:else if (m.texto || '').startsWith('> ')}
+                {@const linhas = (m.texto || '').split('\n')}
+                <div class="msg-quote">{linhas[0].slice(2)}</div>
+                <div class="msg-texto">{linhas.slice(1).join('\n')}</div>
               {:else}
                 <div class="msg-texto">{m.texto}</div>
+              {/if}
+              {#if Object.keys(reacoes).length > 0}
+                <div class="msg-reacoes">
+                  {#each Object.entries(reacoes) as [em, qtd] (em)}
+                    <button type="button" class="reacao-pill" onclick={() => reagir(m.id, em)}>
+                      {em} {qtd}
+                    </button>
+                  {/each}
+                </div>
               {/if}
               <div class="msg-meta">
                 <span>{hora(m.ts)}</span>
@@ -318,6 +436,42 @@
 
     <div class="digitando">{digitando ? `${nome} está digitando…` : ''}</div>
 
+    {#if respondendo}
+      <div class="reply-banner">
+        <span>↩ Respondendo: <strong>{(respondendo.texto || respondendo.arquivo?.nome || '').slice(0, 60)}</strong></span>
+        <button type="button" class="btn-ghost" onclick={() => (respondendo = null)}>✕</button>
+      </div>
+    {/if}
+
+    {#if rapidasAberto}
+      <div class="rapidas-box">
+        <div class="rapidas-list">
+          {#each respostasRapidas as frase, idx (idx)}
+            <div class="rapida-item">
+              <button
+                type="button"
+                class="rapida-send"
+                onclick={() => {
+                  rapidasAberto = false
+                  onenviar(frase)
+                }}>{frase}</button
+              >
+              <button
+                type="button"
+                class="rapida-del"
+                onclick={() => salvarRapidas(respostasRapidas.filter((_, i) => i !== idx))}
+                title="Remover">✕</button
+              >
+            </div>
+          {/each}
+        </div>
+        <div class="rapidas-add">
+          <input bind:value={novaRapida} placeholder="Nova frase rápida..." onkeydown={(e) => e.key === 'Enter' && (e.preventDefault(), adicionarRapida())} />
+          <button type="button" class="btn" onclick={adicionarRapida}>Adicionar</button>
+        </div>
+      </div>
+    {/if}
+
     <form class="composer" onsubmit={enviar}>
       <button
         type="button"
@@ -337,12 +491,22 @@
       >
         📁
       </button>
+      <button
+        type="button"
+        class="btn-anexo"
+        onclick={() => (rapidasAberto = !rapidasAberto)}
+        title="Respostas rápidas"
+        aria-label="Respostas rápidas"
+      >
+        ⚡
+      </button>
       <textarea
         bind:this={area}
         value={texto}
         oninput={aoDigitar}
         onkeydown={tecla}
-        placeholder={`Mensagem para ${nome}`}
+        onpaste={aoColar}
+        placeholder={`Mensagem para ${nome} (Ctrl+V para colar print)`}
         rows="1"
         aria-label="Mensagem"
       ></textarea>
@@ -358,3 +522,151 @@
     </form>
   {/if}
 </section>
+
+{#if imagemAmpliada}
+  <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
+  <div class="img-lightbox" onclick={() => (imagemAmpliada = null)}>
+    <img src={imagemAmpliada} alt="Visualização ampliada" />
+  </div>
+{/if}
+
+<style>
+  .bubble {
+    position: relative;
+  }
+  .msg-hover-bar {
+    position: absolute;
+    top: -14px;
+    right: 8px;
+    display: none;
+    gap: 2px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 999px;
+    padding: 2px 6px;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.1);
+    z-index: 5;
+  }
+  .bubble:hover .msg-hover-bar {
+    display: flex;
+  }
+  .msg-hover-bar button {
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    font-size: 13px;
+    padding: 2px 4px;
+    border-radius: 6px;
+  }
+  .msg-hover-bar button:hover {
+    background: #f1f5f9;
+  }
+  .msg-quote {
+    border-left: 3px solid #0dbd8b;
+    background: rgba(15, 23, 42, 0.05);
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-size: 12px;
+    color: #475569;
+    margin-bottom: 6px;
+  }
+  .msg-reacoes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 6px;
+  }
+  .reacao-pill {
+    border: 1px solid #e2e8f0;
+    background: #ffffff;
+    color: #0f172a;
+    border-radius: 999px;
+    padding: 1px 7px;
+    font-size: 11px;
+    cursor: pointer;
+  }
+  .msg-img-preview {
+    max-width: 260px;
+    max-height: 200px;
+    border-radius: 8px;
+    margin-bottom: 6px;
+    cursor: zoom-in;
+    display: block;
+    object-fit: cover;
+  }
+  .img-lightbox {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.85);
+    display: grid;
+    place-items: center;
+    z-index: 1200;
+    cursor: zoom-out;
+  }
+  .img-lightbox img {
+    max-width: 90vw;
+    max-height: 90vh;
+    border-radius: 10px;
+  }
+  .reply-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 14px;
+    background: #f8fafc;
+    border-top: 1px solid #e2e8f0;
+    font-size: 12px;
+    color: #475569;
+  }
+  .rapidas-box {
+    padding: 10px 14px;
+    background: #f8fafc;
+    border-top: 1px solid #e2e8f0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .rapidas-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .rapida-item {
+    display: inline-flex;
+    align-items: center;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .rapida-send {
+    border: none;
+    background: transparent;
+    padding: 5px 10px;
+    font-size: 12px;
+    cursor: pointer;
+    color: #0f172a;
+  }
+  .rapida-send:hover {
+    background: #eef2f6;
+  }
+  .rapida-del {
+    border: none;
+    background: transparent;
+    padding: 5px 7px;
+    font-size: 11px;
+    cursor: pointer;
+    color: #94a3b8;
+  }
+  .rapidas-add {
+    display: flex;
+    gap: 6px;
+  }
+  .rapidas-add input {
+    flex: 1;
+    padding: 6px 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    font-size: 12px;
+  }
+</style>

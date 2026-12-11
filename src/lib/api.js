@@ -22,6 +22,7 @@ export const api = {
   importarContatos: (caminho) => invoke('import_contacts', { caminho }),
   configurar: (nome) => invoke('update_settings', { nome }),
   enviarArquivo: (nome, caminho) => invoke('send_file', { nome, caminho }),
+  salvarPrint: (bytes) => invoke('save_clipboard_image', { bytes }),
   // Arquivo ou pasta: pasta é compactada em .zip antes de sair.
   enviarCaminho: (nome, caminho) => invoke('send_path', { nome, caminho }),
   buscarMensagens: (termo, limite = 200) => invoke('search_messages', { termo, limite }),

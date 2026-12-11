@@ -6,6 +6,7 @@
     onAba = () => {},
     onAgenda = () => {},
     onGrupo = () => {},
+    onBroadcast = () => {},
     onChamadas = () => {},
     onBusca = () => {},
     onSom = () => {},
@@ -58,6 +59,14 @@
       aria-label="Chamada de vídeo em grupo"
     >
       👥
+    </button>
+    <button
+      class="rail-btn"
+      onclick={onBroadcast}
+      title="Aviso geral (Broadcast)"
+      aria-label="Aviso geral"
+    >
+      📢
     </button>
   </div>
 
