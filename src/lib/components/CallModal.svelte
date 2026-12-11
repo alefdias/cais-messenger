@@ -16,7 +16,6 @@
   } = $props()
 
   let pc = null
-  let parAtual = $state(null)
   let atendendo = $state(false)
   let temCamera = $state(true)
   let streamLocal = $state(null)
@@ -195,7 +194,6 @@
     fecharMidia()
     if (!manterIce) icePendentes = []
     parChamada = alvo
-    parAtual = alvo
 
     let stream = null
     try {
@@ -259,34 +257,46 @@
   }
 
   export function encerrar() {
-    if (contato) {
-      api.enviarSinalChamada(contato, { tipo: 'hangup' }).catch(() => {})
+    const par = parChamada || contato || chamadaRecebida?.nome
+    if (par) {
+      api.enviarSinalChamada(par, { tipo: 'hangup' }).catch(() => {})
     }
     limpar()
     onEncerrar?.()
   }
 
   function recusar() {
-    if (chamadaRecebida?.nome) {
-      api.enviarSinalChamada(chamadaRecebida.nome, { tipo: 'reject' }).catch(() => {})
+    const par = chamadaRecebida?.nome || parChamada
+    if (par) {
+      api.enviarSinalChamada(par, { tipo: 'reject' }).catch(() => {})
     }
     limpar()
     onEncerrar?.()
   }
 
-  function limpar() {
+  // Fecha apenas a mídia/peer, preservando a fila de ICE (usado ao atender).
+  function fecharMidia() {
     if (streamLocal) {
       streamLocal.getTracks().forEach((t) => t.stop())
       streamLocal = null
     }
     streamRemoto = null
-    icePendentes = []
     if (pc) {
+      pc.onicecandidate = null
+      pc.ontrack = null
+      pc.onconnectionstatechange = null
       pc.close()
       pc = null
     }
     mudo = false
     cameraOff = false
+  }
+
+  function limpar() {
+    fecharMidia()
+    icePendentes = []
+    parChamada = null
+    status = 'Conectando...'
   }
 
   function aoTecla(e) {
@@ -316,9 +326,10 @@
       <div class="call-actions">
         <button
           class="btn-accept"
+          disabled={atendendo}
           onclick={() => aceitar(chamadaRecebida.nome, chamadaRecebida.sdp, chamadaRecebida.video)}
         >
-          Atender
+          {atendendo ? 'Atendendo…' : 'Atender'}
         </button>
         <button class="btn-hangup" onclick={recusar}>Recusar</button>
       </div>
@@ -333,13 +344,13 @@
       aria-label={`Chamada com ${contato}`}
     >
       <div class="call-header">
-        <span>{contato}</span>
+        <span>{parChamada || contato || 'chamada'}</span>
         <span class="call-status">{status}</span>
       </div>
 
       <div class="video-grid">
         <video bind:this={videoRemotoEl} autoplay playsinline class="video-remote"></video>
-        {#if comVideo}
+        {#if comVideo && temCamera}
           <video bind:this={videoLocalEl} autoplay playsinline muted class="video-local"></video>
         {/if}
       </div>
@@ -348,7 +359,7 @@
         <button class="btn-ctrl" onclick={alternarMudo}>
           {mudo ? 'Ativar mic' : 'Silenciar'}
         </button>
-        {#if comVideo}
+        {#if comVideo && temCamera}
           <button class="btn-ctrl" onclick={alternarCamera}>
             {cameraOff ? 'Ligar câmera' : 'Desligar câmera'}
           </button>
@@ -447,6 +458,10 @@
   .btn-accept {
     background: #0dbd8b;
     color: #0b0f14;
+  }
+  .btn-accept:disabled {
+    opacity: 0.6;
+    cursor: progress;
   }
   .btn-ctrl {
     background: #1e2733;

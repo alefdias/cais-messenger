@@ -318,12 +318,9 @@
             return
           }
 
-          if (chamadaRecebida?.nome === quem) {
-            if (sinal.tipo === 'hangup' || sinal.tipo === 'reject') chamadaRecebida = null
-            return
-          }
-
-          callModal?.processarSinal(sinal)
+          // ICE, answer, hangup e reject vão para o modal: ele enfileira os
+          // candidatos até o peer existir em vez de descartá-los.
+          callModal?.processarSinal(sinal, quem)
         })
       )
 
@@ -420,6 +417,8 @@
     comVideo={chamadaComVideo}
     onEncerrar={fecharChamada}
     onAtendida={aceitarChamada}
+    onErro={(m) => toast(m, 'erro')}
+    onAviso={(m) => toast(m, 'info')}
   />
 </div>
 
