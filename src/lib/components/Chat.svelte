@@ -23,6 +23,21 @@
 
   let texto = $state('')
   let area = $state(null)
+  let buscaAberta = $state(false)
+  let termoBusca = $state('')
+  let buscaEl = $state(null)
+
+  function onTeclaJanela(e) {
+    if (!nome) return
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
+      e.preventDefault()
+      buscaAberta = true
+      setTimeout(() => buscaEl?.focus(), 0)
+    } else if (e.key === 'Escape' && buscaAberta) {
+      buscaAberta = false
+      termoBusca = ''
+    }
+  }
   let lista = $state(null)
   let enviando = $state(false)
 
@@ -110,6 +125,8 @@
   }
 </script>
 
+<svelte:window onkeydown={onTeclaJanela} />
+
 <section class="chat">
   {#if !nome}
     <div class="vazio">
@@ -166,6 +183,18 @@
         </button>
         <button
           class="btn-icone"
+          onclick={() => {
+            buscaAberta = !buscaAberta
+            if (!buscaAberta) termoBusca = ''
+            else setTimeout(() => buscaEl?.focus(), 0)
+          }}
+          title="Buscar na conversa (Ctrl+F)"
+          aria-label="Buscar na conversa"
+        >
+          🔍
+        </button>
+        <button
+          class="btn-icone"
           onclick={() => onremoto()}
           disabled={!online}
           title="Acesso remoto"
@@ -179,8 +208,36 @@
       </div>
     </header>
 
+    {#if buscaAberta}
+      <div style="display:flex;gap:8px;padding:8px 16px;border-bottom:1px solid var(--border);background:var(--bg-soft)">
+        <input
+          bind:this={buscaEl}
+          bind:value={termoBusca}
+          placeholder="Buscar mensagem ou arquivo nesta conversa..."
+          aria-label="Buscar na conversa"
+          style="flex:1;padding:6px 10px;border:1px solid var(--border);border-radius:8px;background:var(--panel);color:var(--text)"
+        />
+        <button
+          class="btn-ghost"
+          onclick={() => {
+            buscaAberta = false
+            termoBusca = ''
+          }}>Fechar</button
+        >
+      </div>
+    {/if}
+
     <div class="mensagens" bind:this={lista}>
-      {#each itens as it (it.chave)}
+      {#each itens.filter((it) => {
+        const q = termoBusca.trim().toLowerCase()
+        if (!q) return true
+        if (it.tipo === 'dia') return false
+        const m = it.m
+        return (
+          (m.texto || '').toLowerCase().includes(q) ||
+          (m.arquivo?.nome || '').toLowerCase().includes(q)
+        )
+      }) as it (it.chave)}
         {#if it.tipo === 'dia'}
           <div class="dia">{it.titulo}</div>
         {:else}

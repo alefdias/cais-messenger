@@ -31,6 +31,19 @@
   let remoteModal = $state(null)
   let somAtivo = $state(localStorage.getItem('cais_som') !== '0')
 
+  function notificar(titulo, corpo) {
+    try {
+      if (typeof Notification === 'undefined' || !document.hidden) return
+      if (Notification.permission === 'granted') {
+        new Notification(titulo, { body: corpo })
+      } else if (Notification.permission === 'default') {
+        Notification.requestPermission().then((p) => {
+          if (p === 'granted') new Notification(titulo, { body: corpo })
+        })
+      }
+    } catch {}
+  }
+
   function novoId() {
     return globalThis.crypto?.randomUUID?.() ?? String(Math.random()).slice(2)
   }
@@ -207,7 +220,13 @@
       cancelamentos.push(
         await listen('mensagem', async (e) => {
           if (!vivo) return
-          if (e.payload?.direcao === 'recebida') tocarSom('receber')
+          if (e.payload?.direcao === 'recebida') {
+            if (somAtivo) tocarSom('receber')
+            notificar(
+              `PontoLAN — ${e.payload?.contato || 'Nova mensagem'}`,
+              e.payload?.texto || e.payload?.arquivo?.nome || 'Novo arquivo recebido'
+            )
+          }
           const { nome, mensagem } = e.payload
           if (nome === atual) {
             if (!mensagens.some((m) => m.id === mensagem.id)) {
@@ -299,7 +318,13 @@
         await listen('remoto-sinal', (e) => {
           if (!vivo) return
           const { nome: quem, sinal } = e.payload || {}
-          if (quem && sinal) remoteModal?.processarSinal(quem, sinal)
+          if (quem && sinal) {
+            if (sinal.tipo === 'request') {
+              if (somAtivo) tocarSom('receber')
+              notificar('PontoLAN — Acesso remoto', `${quem} solicitou acesso remoto`)
+            }
+            remoteModal?.processarSinal(quem, sinal)
+          }
         })
       )
 

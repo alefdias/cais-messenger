@@ -15,6 +15,18 @@
 
   let alvo = $state('')
   let buscando = $state(false)
+  let meuStatus = $state(localStorage.getItem('pontolan_status') || 'disponivel')
+
+  const coresStatus = {
+    disponivel: '#0dbd8b',
+    ocupado: '#dc2626',
+    ausente: '#d97706'
+  }
+
+  function mudarStatus(e) {
+    meuStatus = e.target.value
+    localStorage.setItem('pontolan_status', meuStatus)
+  }
   let filtro = $state('')
 
   const visiveis = $derived(
@@ -69,8 +81,22 @@
       <span class="self-fp" title={fingerprint || 'identidade ainda não carregada'}
         >{fpCurto}</span
       >
+      <select
+        value={meuStatus}
+        onchange={mudarStatus}
+        aria-label="Status do setor"
+        style="margin-top:4px;font-size:11px;padding:2px 6px;border-radius:6px;border:1px solid var(--border);background:var(--bg);color:var(--text);width:fit-content"
+      >
+        <option value="disponivel">Disponível</option>
+        <option value="ocupado">Ocupado</option>
+        <option value="ausente">Ausente</option>
+      </select>
     </div>
-    <span class="dot" class:online={true} title="servidor local ativo"></span>
+    <span
+      class="dot"
+      style={`background:${coresStatus[meuStatus] || '#0dbd8b'}`}
+      title={`Status: ${meuStatus}`}
+    ></span>
   </div>
 
   <form class="novo" onsubmit={abrirNova}>
