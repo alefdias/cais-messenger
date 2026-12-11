@@ -7,7 +7,6 @@
     onAgenda = () => {},
     onChamadas = () => {},
     onBusca = () => {},
-    onCompacto = () => {},
     onSom = () => {},
     onAjustes = () => {}
   } = $props()
@@ -50,14 +49,6 @@
       aria-label="Agenda de IPs"
     >
       📒
-    </button>
-    <button
-      class="rail-btn"
-      onclick={onCompacto}
-      title="Modo Compacto (janela flutuante)"
-      aria-label="Modo Compacto"
-    >
-      🗗
     </button>
   </div>
 

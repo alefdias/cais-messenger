@@ -2,7 +2,6 @@
   import { onMount } from 'svelte'
   import { listen } from '@tauri-apps/api/event'
   import { getCurrentWebview } from '@tauri-apps/api/webview'
-  import { getCurrentWindow, LogicalSize } from '@tauri-apps/api/window'
   import Sidebar from './lib/components/Sidebar.svelte'
   import Chat from './lib/components/Chat.svelte'
   import Agenda from './lib/components/Agenda.svelte'
@@ -41,21 +40,6 @@
   // Registro da chamada em andamento, para gravar no histórico ao encerrar.
   let chamadaInfo = null
   let somAtivo = $state(localStorage.getItem('cais_som') !== '0')
-  let modoCompacto = $state(false)
-
-  async function alternarCompacto() {
-    modoCompacto = !modoCompacto
-    try {
-      const win = getCurrentWindow()
-      if (modoCompacto) {
-        await win.setSize(new LogicalSize(260, 460))
-        await win.setAlwaysOnTop(true)
-      } else {
-        await win.setAlwaysOnTop(false)
-        await win.setSize(new LogicalSize(1100, 720))
-      }
-    } catch {}
-  }
 
   function notificar(titulo, corpo) {
     try {
@@ -521,75 +505,50 @@
   const contatoChamada = $derived(chamadaRecebida?.nome || atual)
 </script>
 
-<div class="app" class:compacto={modoCompacto}>
-  {#if modoCompacto}
-    <div class="compacto-bar">
-      <span class="compacto-title">PontoLAN</span>
-      <div class="compacto-btns">
-        <button onclick={() => (agendaAberta = true)} title="Agenda">📒</button>
-        <button
-          onclick={() => {
-            somAtivo = !somAtivo
-            localStorage.setItem('cais_som', somAtivo ? '1' : '0')
-          }}
-          title="Som">{somAtivo ? '🔊' : '🔇'}</button
-        >
-        <button onclick={() => (configAberta = true)} title="Ajustes">⚙️</button>
-        <button onclick={alternarCompacto} title="Expandir janela">⤢</button>
-      </div>
-    </div>
-  {:else}
-    <NavRail
-      {somAtivo}
-      perdidas={status?.chamadas_perdidas || 0}
-      onChamadas={abrirChamadas}
-      onBusca={abrirBusca}
-      onAgenda={() => (agendaAberta = true)}
-      onCompacto={alternarCompacto}
-      onSom={() => {
-        somAtivo = !somAtivo
-        localStorage.setItem('cais_som', somAtivo ? '1' : '0')
-        toast(somAtivo ? 'Som ativado' : 'Som silenciado')
-      }}
-      onAjustes={() => (configAberta = true)}
-    />
-  {/if}
-  {#if !modoCompacto || !atual}
-    <Sidebar
-      {status}
-      {conversas}
-      {descobertos}
-      {atual}
-      onabrir={abrirConversa}
-      onnova={novaConversa}
-      onagenda={() => (agendaAberta = true)}
-      onconfig={() => (configAberta = true)}
-      onadicionar={adicionarDescoberto}
-      onstatus={mudarPresenca}
-    />
-  {/if}
+<div class="app">
+  <NavRail
+    {somAtivo}
+    perdidas={status?.chamadas_perdidas || 0}
+    onChamadas={abrirChamadas}
+    onBusca={abrirBusca}
+    onAgenda={() => (agendaAberta = true)}
+    onSom={() => {
+      somAtivo = !somAtivo
+      localStorage.setItem('cais_som', somAtivo ? '1' : '0')
+      toast(somAtivo ? 'Som ativado' : 'Som silenciado')
+    }}
+    onAjustes={() => (configAberta = true)}
+  />
+  <Sidebar
+    {status}
+    {conversas}
+    {descobertos}
+    {atual}
+    onabrir={abrirConversa}
+    onnova={novaConversa}
+    onagenda={() => (agendaAberta = true)}
+    onconfig={() => (configAberta = true)}
+    onadicionar={adicionarDescoberto}
+    onstatus={mudarPresenca}
+  />
 
-  {#if !modoCompacto || atual}
-    <Chat
-      nome={atual}
-      contato={contatoAtual}
-      {mensagens}
-      {digitando}
-      ofertas={ofertas.filter((o) => o.contato === atual)}
-      {progressos}
-      onenviar={enviar}
-      ondigitar={avisarDigitando}
-      onaceitar={aceitarArquivo}
-      onrecusar={recusarArquivo}
-      onarquivo={enviarArquivo}
-      onconectar={conectarContato}
-      onvoz={() => abrirChamada(false)}
-      onvideo={() => abrirChamada(true)}
-      onremoto={() => remoteModal?.solicitar(atual)}
-      {modoCompacto}
-      onvoltar={() => (atual = null)}
-    />
-  {/if}
+  <Chat
+    nome={atual}
+    contato={contatoAtual}
+    {mensagens}
+    {digitando}
+    ofertas={ofertas.filter((o) => o.contato === atual)}
+    {progressos}
+    onenviar={enviar}
+    ondigitar={avisarDigitando}
+    onaceitar={aceitarArquivo}
+    onrecusar={recusarArquivo}
+    onarquivo={enviarArquivo}
+    onconectar={conectarContato}
+    onvoz={() => abrirChamada(false)}
+    onvideo={() => abrirChamada(true)}
+    onremoto={() => remoteModal?.solicitar(atual)}
+  />
 
   <RemoteModal
     bind:this={remoteModal}

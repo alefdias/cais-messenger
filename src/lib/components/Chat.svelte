@@ -18,9 +18,7 @@
     onconectar = () => {},
     onvoz = () => {},
     onvideo = () => {},
-    onremoto = () => {},
-    modoCompacto = false,
-    onvoltar = () => {}
+    onremoto = () => {}
   } = $props()
 
   let texto = $state('')
@@ -173,11 +171,6 @@
     </div>
   {:else}
     <header class="chat-head">
-      {#if modoCompacto}
-        <button class="btn-icone" onclick={onvoltar} title="Voltar aos contatos" aria-label="Voltar">
-          ←
-        </button>
-      {/if}
       <div class="avatar">{iniciais(nome)}</div>
       <div class="chat-head-info">
         <h2 class="chat-nome">{nome}</h2>
