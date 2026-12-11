@@ -1,5 +1,5 @@
 <script>
-  import { hora, iniciais } from '../format.js'
+  import { hora, iniciais } from "../format.js";
 
   let {
     status = null,
@@ -11,79 +11,102 @@
     onagenda = () => {},
     onconfig = () => {},
     onadicionar = () => {},
-    onstatus = () => {}
-  } = $props()
+  } = $props();
 
-  let alvo = $state('')
-  let buscando = $state(false)
-  let meuStatus = $state(localStorage.getItem('pontolan_status') || 'disponivel')
+  let alvo = $state("");
+  let buscando = $state(false);
+  let meuStatus = $state(
+    localStorage.getItem("pontolan_status") || "disponivel",
+  );
+  let favoritos = $state(
+    (() => {
+      try {
+        return JSON.parse(localStorage.getItem("pontolan_favoritos") || "[]");
+      } catch {
+        return [];
+      }
+    })(),
+  );
+
+  function alternarFavorito(e, nome) {
+    e.stopPropagation();
+    const novo = favoritos.includes(nome)
+      ? favoritos.filter((n) => n !== nome)
+      : [...favoritos, nome];
+    favoritos = novo;
+    localStorage.setItem("pontolan_favoritos", JSON.stringify(novo));
+  }
 
   const coresStatus = {
-    disponivel: '#0dbd8b',
-    ocupado: '#dc2626',
-    ausente: '#d97706',
-    nao_perturbe: '#7c3aed'
-  }
-
-  const rotulosPresenca = {
-    disponivel: 'disponível',
-    ocupado: 'ocupado',
-    ausente: 'ausente',
-    nao_perturbe: 'não perturbe'
-  }
+    disponivel: "#0dbd8b",
+    ocupado: "#dc2626",
+    ausente: "#d97706",
+  };
 
   function mudarStatus(e) {
-    meuStatus = e.target.value
-    localStorage.setItem('pontolan_status', meuStatus)
-    // Anuncia para quem está conectado (e para quem conectar depois).
-    onstatus(meuStatus)
+    meuStatus = e.target.value;
+    localStorage.setItem("pontolan_status", meuStatus);
   }
-
-  function corPresenca(p) {
-    return coresStatus[p] || '#94a3b8'
-  }
-  let filtro = $state('')
+  let filtro = $state("");
 
   const visiveis = $derived(
     filtro.trim()
-      ? conversas.filter((c) => c.nome.toLowerCase().includes(filtro.trim().toLowerCase()))
-      : conversas
-  )
+      ? conversas.filter((c) =>
+          c.nome.toLowerCase().includes(filtro.trim().toLowerCase()),
+        )
+      : conversas,
+  );
 
-  const nomeSelf = $derived(status?.nome || 'esta máquina')
-  const fingerprint = $derived(status?.fingerprint || '')
-  const fpCurto = $derived(fingerprint ? fingerprint.slice(0, 12) : 'sem identidade')
+  const nomeSelf = $derived(status?.nome || "esta máquina");
+  const fingerprint = $derived(status?.fingerprint || "");
+  const fpCurto = $derived(
+    fingerprint ? fingerprint.slice(0, 12) : "sem identidade",
+  );
 
   async function abrirNova(e) {
-    e?.preventDefault()
-    const nome = alvo.trim()
-    if (!nome || buscando) return
-    buscando = true
+    e?.preventDefault();
+    const nome = alvo.trim();
+    if (!nome || buscando) return;
+    buscando = true;
     try {
-      const ok = await onnova(nome)
-      if (ok) alvo = ''
+      const ok = await onnova(nome);
+      if (ok) alvo = "";
     } finally {
-      buscando = false
+      buscando = false;
     }
   }
 
   function previa(c) {
-    if (c.online && c.presenca && c.presenca !== 'disponivel') {
-      return rotulosPresenca[c.presenca] || c.presenca
-    }
-    if (c.previa) return c.previa
-    return c.online ? 'online — pronto para conversar' : 'offline'
+    if (c.previa) return c.previa;
+    return c.online ? "online — pronto para conversar" : "offline";
   }
 </script>
 
 <aside class="sidebar">
   <div class="brand">
     <div class="brand-logo" aria-hidden="true">
-      <svg viewBox="0 0 64 64" width="26" height="26" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <path d="M14 12h36a8 8 0 0 1 8 8v20a8 8 0 0 1-8 8H26l-10 8v-8a8 8 0 0 1-8-8V20a8 8 0 0 1 8-8Z" fill="#0dbd8b"/>
-        <line x1="23" y1="30" x2="41" y2="30" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round"/>
-        <circle cx="23" cy="30" r="4.8" fill="#ffffff"/>
-        <circle cx="41" cy="30" r="4.8" fill="#ffffff"/>
+      <svg
+        viewBox="0 0 64 64"
+        width="26"
+        height="26"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+      >
+        <path
+          d="M14 12h36a8 8 0 0 1 8 8v20a8 8 0 0 1-8 8H26l-10 8v-8a8 8 0 0 1-8-8V20a8 8 0 0 1 8-8Z"
+          fill="#0dbd8b"
+        />
+        <line
+          x1="23"
+          y1="30"
+          x2="41"
+          y2="30"
+          stroke="#ffffff"
+          stroke-width="3.5"
+          stroke-linecap="round"
+        />
+        <circle cx="23" cy="30" r="4.8" fill="#ffffff" />
+        <circle cx="41" cy="30" r="4.8" fill="#ffffff" />
       </svg>
     </div>
     <div class="brand-text">
@@ -96,9 +119,12 @@
     <div class="avatar">{iniciais(nomeSelf)}</div>
     <div class="self-info">
       <span class="self-nome">{nomeSelf}</span>
-      <span class="self-fp" title={fingerprint || 'identidade ainda não carregada'}
-        >{fpCurto}</span
+      <span
+        class="self-fp"
+        title={fingerprint || "identidade ainda não carregada"}
       >
+        {fpCurto}
+      </span>
       <select
         value={meuStatus}
         onchange={mudarStatus}
@@ -108,12 +134,11 @@
         <option value="disponivel">Disponível</option>
         <option value="ocupado">Ocupado</option>
         <option value="ausente">Ausente</option>
-        <option value="nao_perturbe">Não perturbe</option>
       </select>
     </div>
     <span
       class="dot"
-      style={`background:${coresStatus[meuStatus] || '#0dbd8b'}`}
+      style={`background:${coresStatus[meuStatus] || "#0dbd8b"}`}
       title={`Status: ${meuStatus}`}
     ></span>
   </div>
@@ -127,7 +152,7 @@
       spellcheck="false"
     />
     <button type="submit" disabled={buscando || !alvo.trim()}>
-      {buscando ? '…' : 'Abrir'}
+      {buscando ? "…" : "Abrir"}
     </button>
   </form>
 
@@ -168,8 +193,8 @@
   {/if}
 
   <ul class="lista">
-    {#each visiveis as c (c.nome)}
-      <li>
+    {#each [...visiveis].sort((a, b) => Number(favoritos.includes(b.nome)) - Number(favoritos.includes(a.nome))) as c (c.nome)}
+      <li style="position:relative">
         <button
           class="conv"
           class:active={c.nome === atual}
@@ -181,33 +206,39 @@
         >
           <div class="conv-avatar">
             <div class="avatar">{iniciais(c.nome)}</div>
-            <span
-              class="dot"
-              class:online={!!c.online}
-              style={c.online ? `background:${corPresenca(c.presenca)}` : ''}
-            ></span>
+            <span class="dot" class:online={!!c.online}></span>
           </div>
           <div class="conv-body">
             <div class="conv-top">
               <span class="conv-nome">{c.nome}</span>
-              <span class="conv-hora">{c.ts ? hora(c.ts) : ''}</span>
+              <span class="conv-hora">{c.ts ? hora(c.ts) : ""}</span>
             </div>
             <span class="conv-prev">{previa(c)}</span>
           </div>
           {#if c.nao_lidas > 0}
-            <span class="unread">{c.nao_lidas > 99 ? '99+' : c.nao_lidas}</span>
+            <span class="unread">{c.nao_lidas > 99 ? "99+" : c.nao_lidas}</span>
           {/if}
+        </button>
+        <button
+          type="button"
+          onclick={(e) => alternarFavorito(e, c.nome)}
+          title={favoritos.includes(c.nome) ? 'Remover dos favoritos' : 'Favoritar no topo'}
+          style="position:absolute;right:8px;top:50%;transform:translateY(-50%);border:none;background:transparent;cursor:pointer;font-size:13px;opacity:{favoritos.includes(c.nome) ? 1 : 0.35}"
+        >
+          {favoritos.includes(c.nome) ? '⭐' : '☆'}
         </button>
       </li>
     {:else}
       <li class="desc-item">
         <div class="info">
-          <strong>{filtro.trim() ? 'nada encontrado' : 'nenhuma conversa'}</strong>
-          <span
-            >{filtro.trim()
+          <strong>
+            {filtro.trim() ? "nada encontrado" : "nenhuma conversa"}
+          </strong>
+          <span>
+            {filtro.trim()
               ? `nenhum nome com “${filtro.trim()}”`
-              : 'digite o nome de uma máquina acima'}</span
-          >
+              : "digite o nome de uma máquina acima"}
+          </span>
         </div>
       </li>
     {/each}

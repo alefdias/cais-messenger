@@ -51,6 +51,38 @@
     localStorage.setItem('pontolan_grupo_msgs', JSON.stringify(mensagensGrupo))
   }
   let alertaUrgente = $state(null) // { contato, texto }
+  let encaminhando = $state(null) // mensagem a encaminhar
+  const ultimoAutoReply = new Map()
+
+  // Restaura cor de tema salva
+  try {
+    const cor = localStorage.getItem('pontolan_accent')
+    const corStrong = localStorage.getItem('pontolan_accent_strong')
+    const corSoft = localStorage.getItem('pontolan_accent_soft')
+    if (cor) document.documentElement.style.setProperty('--accent', cor)
+    if (corStrong) document.documentElement.style.setProperty('--accent-strong', corStrong)
+    if (corSoft) document.documentElement.style.setProperty('--accent-soft', corSoft)
+  } catch {}
+
+  function onTeclaGlobal(e) {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault()
+      abrirBusca()
+    }
+  }
+
+  async function encaminharPara(alvo) {
+    if (!encaminhando || !alvo) return
+    const textoEnc = encaminhando.texto || encaminhando.arquivo?.nome || ''
+    encaminhando = null
+    try {
+      await api.enviar(alvo, `↪ [Encaminhado]\n${textoEnc}`)
+      toast(`Mensagem encaminhada para ${alvo}`, 'ok')
+      await carregarBase()
+    } catch (e) {
+      toast(e, 'erro')
+    }
+  }
   let lembretes = $state(
     (() => {
       try {
@@ -394,6 +426,27 @@
                 txt || e.payload?.arquivo?.nome || 'Novo arquivo recebido'
               )
             }
+            // Auto-resposta quando Ausente ou Ocupado (max 1x a cada 5 min por contato)
+            const st = localStorage.getItem('pontolan_status') || 'disponivel'
+            const autoMsg = (
+              localStorage.getItem('pontolan_auto_reply') ??
+              'No momento estou ausente/ocupado, respondo em breve!'
+            ).trim()
+            const remetente = e.payload?.contato
+            if (
+              remetente &&
+              autoMsg &&
+              (st === 'ausente' || st === 'ocupado') &&
+              !txt.startsWith('🤖 [Auto]') &&
+              !/^\[(react|edit|del|grupo):/.test(txt)
+            ) {
+              const agoraMs = Date.now()
+              const prev = ultimoAutoReply.get(remetente) || 0
+              if (agoraMs - prev > 5 * 60 * 1000) {
+                ultimoAutoReply.set(remetente, agoraMs)
+                api.enviar(remetente, `🤖 [Auto] ${autoMsg}`).catch(() => {})
+              }
+            }
           }
           const { nome, mensagem } = e.payload
           if (nome === atual) {
@@ -603,6 +656,8 @@
   const contatoChamada = $derived(chamadaRecebida?.nome || atual)
 </script>
 
+<svelte:window onkeydown={onTeclaGlobal} />
+
 <div class="app">
   <NavRail
     {somAtivo}
@@ -650,6 +705,7 @@
     onvoz={() => abrirChamada(false)}
     onvideo={() => abrirChamada(true)}
     onremoto={() => remoteModal?.solicitar(atual)}
+    onencaminhar={(m) => (encaminhando = m)}
   />
 
   <RemoteModal
@@ -761,6 +817,31 @@
   onEnviarGrupo={registrarMsgGrupo}
   {toast}
 />
+
+{#if encaminhando}
+  <div style="position:fixed;inset:0;background:rgba(15,23,42,0.55);display:grid;place-items:center;z-index:1250">
+    <div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:14px;padding:20px;width:360px;max-width:92vw;color:#0f172a">
+      <h3 style="margin:0 0 8px;font-size:16px">↪ Encaminhar mensagem</h3>
+      <p style="margin:0 0 12px;font-size:12px;color:#64748b">
+        "{(encaminhando.texto || encaminhando.arquivo?.nome || '').slice(0, 70)}"
+      </p>
+      <div style="display:flex;flex-direction:column;gap:6px;max-height:200px;overflow-y:auto;margin-bottom:12px">
+        {#each contatos as c (c.nome)}
+          <button
+            type="button"
+            onclick={() => encaminharPara(c.nome)}
+            style="text-align:left;padding:8px 10px;border-radius:8px;border:1px solid #e2e8f0;background:#f8fafc;cursor:pointer;color:#0f172a;font-weight:600"
+          >
+            {c.nome} <small style="color:{c.online ? '#0dbd8b' : '#94a3b8'};font-weight:400">({c.online ? 'online' : 'fila'})</small>
+          </button>
+        {/each}
+      </div>
+      <div style="display:flex;justify-content:flex-end">
+        <button type="button" class="btn-ghost" onclick={() => (encaminhando = null)}>Cancelar</button>
+      </div>
+    </div>
+  </div>
+{/if}
 
 {#if alertaUrgente}
   <div style="position:fixed;inset:0;background:rgba(15,23,42,0.65);display:grid;place-items:center;z-index:1300">

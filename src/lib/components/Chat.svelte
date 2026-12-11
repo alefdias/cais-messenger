@@ -20,7 +20,8 @@
     onconectar = () => {},
     onvoz = () => {},
     onvideo = () => {},
-    onremoto = () => {}
+    onremoto = () => {},
+    onencaminhar = () => {}
   } = $props()
 
   let texto = $state('')
@@ -497,6 +498,7 @@
                 <button type="button" onclick={() => reagir(m.id, '✅')} title="Confirmado">✅</button>
                 <button type="button" onclick={() => reagir(m.id, '👀')} title="Visto">👀</button>
                 <button type="button" onclick={() => { respondendo = m; area?.focus() }} title="Responder">↩</button>
+                <button type="button" onclick={() => onencaminhar(m)} title="Encaminhar">↪</button>
                 <button type="button" onclick={() => fixarMensagem(m)} title="Fixar no topo">📌</button>
                 {#if m.direcao === 'enviada' && m.tipo !== 'arquivo' && !apagadasSet.has(m.id)}
                   <button type="button" onclick={() => iniciarEdicao(m)} title="Editar">✏️</button>

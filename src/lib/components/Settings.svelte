@@ -15,6 +15,34 @@
 
   let nome = $state('')
   let senhaRemota = $state(localStorage.getItem('cais_remote_pass') || '')
+  let respostaAuto = $state(
+    localStorage.getItem('pontolan_auto_reply') ??
+      'No momento estou ausente/ocupado, respondo em breve!'
+  )
+  let corTema = $state(localStorage.getItem('pontolan_accent') || '#0dbd8b')
+
+  const coresTema = [
+    { nome: 'Verde', hex: '#0dbd8b', strong: '#059669', soft: 'rgba(13, 189, 139, 0.12)' },
+    { nome: 'Azul', hex: '#2563eb', strong: '#1d4ed8', soft: 'rgba(37, 99, 235, 0.12)' },
+    { nome: 'Roxo', hex: '#7c3aed', strong: '#6d28d9', soft: 'rgba(124, 58, 237, 0.12)' },
+    { nome: 'Laranja', hex: '#ea580c', strong: '#c2410c', soft: 'rgba(234, 88, 12, 0.12)' }
+  ]
+
+  function escolherCor(c) {
+    corTema = c.hex
+    localStorage.setItem('pontolan_accent', c.hex)
+    localStorage.setItem('pontolan_accent_strong', c.strong)
+    localStorage.setItem('pontolan_accent_soft', c.soft)
+    document.documentElement.style.setProperty('--accent', c.hex)
+    document.documentElement.style.setProperty('--accent-strong', c.strong)
+    document.documentElement.style.setProperty('--accent-soft', c.soft)
+    toast(`Cor alterada para ${c.nome}`, 'ok')
+  }
+
+  function salvarRespostaAuto() {
+    localStorage.setItem('pontolan_auto_reply', respostaAuto.trim())
+    toast('Resposta automática salva', 'ok')
+  }
   let salvando = $state(false)
   let checandoUpdate = $state(false)
   let carregado = false
@@ -189,6 +217,34 @@
         <button class="btn-ghost" onclick={exportarBackup}>Exportar</button>
         <button class="btn-ghost" onclick={importarBackup}>Importar</button>
       </div>
+    </div>
+
+    <div class="agenda-item">
+      <div class="info">
+        <strong>Cor do tema</strong>
+        <div style="display:flex;gap:8px;margin-top:6px">
+          {#each coresTema as c (c.hex)}
+            <button
+              type="button"
+              onclick={() => escolherCor(c)}
+              title={c.nome}
+              style="width:26px;height:26px;border-radius:999px;background:{c.hex};border:{corTema === c.hex ? '3px solid #0f172a' : '2px solid #ffffff'};cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,0.2)"
+            ></button>
+          {/each}
+        </div>
+      </div>
+    </div>
+
+    <div class="agenda-item">
+      <div class="info">
+        <strong>Resposta automática (Ausente / Ocupado)</strong>
+        <input
+          bind:value={respostaAuto}
+          placeholder="Deixe vazio para desativar"
+          style="margin-top:6px;width:100%"
+        />
+      </div>
+      <button class="btn-ghost" onclick={salvarRespostaAuto}>Salvar</button>
     </div>
 
     <div class="agenda-item">
