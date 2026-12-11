@@ -62,15 +62,15 @@ jobs:
       - name: Build Tauri app
         run: npm run tauri build
 
-      - name: Assinar executáveis (opcional)
+      - name: Assinar executável (obrigatório)
         env:
           WIN_CERT_BASE64: ${{ secrets.WIN_CERT_BASE64 }}
           WIN_CERT_PASSWORD: ${{ secrets.WIN_CERT_PASSWORD }}
         shell: pwsh
         run: |
           if (-not $env:WIN_CERT_BASE64) {
-            Write-Host "Sem certificado configurado — pulando assinatura (instalador sai sem assinatura)."
-            exit 0
+            Write-Error "Secret WIN_CERT_BASE64 não configurado — assinatura é obrigatória."
+            exit 1
           }
           $pfx = Join-Path $env:RUNNER_TEMP 'cert.pfx'
           [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WIN_CERT_BASE64))
@@ -88,13 +88,16 @@ jobs:
           }
           & $iscc "installer\cais.iss"
 
-      - name: Assinar instalador (opcional)
+      - name: Assinar instalador (obrigatório)
         env:
           WIN_CERT_BASE64: ${{ secrets.WIN_CERT_BASE64 }}
           WIN_CERT_PASSWORD: ${{ secrets.WIN_CERT_PASSWORD }}
         shell: pwsh
         run: |
-          if (-not $env:WIN_CERT_BASE64) { exit 0 }
+          if (-not $env:WIN_CERT_BASE64) {
+            Write-Error "Secret WIN_CERT_BASE64 não configurado — assinatura é obrigatória."
+            exit 1
+          }
           $pfx = Join-Path $env:RUNNER_TEMP 'cert.pfx'
           [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WIN_CERT_BASE64))
           Get-ChildItem -Path "dist-installer" -Filter "PontoLAN-Setup-*.exe" | ForEach-Object {
