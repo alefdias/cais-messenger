@@ -2,8 +2,12 @@
   let {
     aba = 'chats',
     somAtivo = true,
+    perdidas = 0,
     onAba = () => {},
     onAgenda = () => {},
+    onChamadas = () => {},
+    onBusca = () => {},
+    onCompacto = () => {},
     onSom = () => {},
     onAjustes = () => {}
   } = $props()
@@ -22,11 +26,38 @@
     </button>
     <button
       class="rail-btn"
+      onclick={onBusca}
+      title="Buscar no histórico (Ctrl+K)"
+      aria-label="Buscar no histórico"
+    >
+      🔎
+    </button>
+    <button
+      class="rail-btn"
+      onclick={onChamadas}
+      title="Histórico de chamadas"
+      aria-label={perdidas ? `Histórico de chamadas — ${perdidas} não atendida(s)` : 'Histórico de chamadas'}
+    >
+      📞
+      {#if perdidas > 0}
+        <span class="badge">{perdidas > 9 ? '9+' : perdidas}</span>
+      {/if}
+    </button>
+    <button
+      class="rail-btn"
       onclick={onAgenda}
       title="Agenda de IPs"
       aria-label="Agenda de IPs"
     >
       📒
+    </button>
+    <button
+      class="rail-btn"
+      onclick={onCompacto}
+      title="Modo Compacto (janela flutuante)"
+      aria-label="Modo Compacto"
+    >
+      🗗
     </button>
   </div>
 
@@ -84,9 +115,28 @@
   .rail-btn:hover {
     background: #e2e8f0;
   }
+  .rail-btn {
+    position: relative;
+  }
+  .badge {
+    position: absolute;
+    top: -3px;
+    right: -3px;
+    min-width: 15px;
+    height: 15px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: #dc2626;
+    color: #fff;
+    font-size: 9px;
+    font-weight: 700;
+    line-height: 15px;
+    text-align: center;
+  }
   .rail-btn.ativo {
     background: #ffffff;
     border-color: #0dbd8b;
     box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
   }
 </style>
+

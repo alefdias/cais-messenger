@@ -78,6 +78,53 @@ textarea {
   overflow: hidden;
 }
 
+.app.compacto {
+  flex-direction: column;
+}
+
+.app.compacto .sidebar {
+  width: 100%;
+  flex: 1;
+  border-right: none;
+}
+
+.compacto-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  background: var(--accent);
+  color: #ffffff;
+  flex-shrink: 0;
+}
+
+.compacto-title {
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.compacto-btns {
+  display: flex;
+  gap: 4px;
+}
+
+.compacto-btns button {
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+  border: none;
+  border-radius: 6px;
+  width: 26px;
+  height: 26px;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+}
+
+.compacto-btns button:hover {
+  background: rgba(255, 255, 255, 0.3);
+}
+
 /* ---------- Sidebar ---------- */
 
 .sidebar {

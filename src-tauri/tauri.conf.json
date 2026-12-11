@@ -16,8 +16,8 @@
         "title": "PontoLAN",
         "width": 1180,
         "height": 760,
-        "minWidth": 380,
-        "minHeight": 480,
+        "minWidth": 250,
+        "minHeight": 380,
         "resizable": true,
         "fullscreen": false,
         "center": true,
@@ -30,7 +30,10 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis", "msi"],
+    "targets": [
+      "nsis",
+      "msi"
+    ],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -42,6 +45,15 @@
     "copyright": "Copyright (C) 2026",
     "category": "SocialNetworking",
     "shortDescription": "Chat P2P para rede local",
-    "longDescription": "Conversa direta entre computadores da mesma rede local, sem conta e sem servidor."
+    "longDescription": "Conversa direta entre computadores da mesma rede local, sem conta e sem servidor.",
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "endpoints": [
+        "https://github.com/alefdias/pontolan/releases/latest/download/latest.json"
+      ],
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDUzMDc2RERDMDgwQTYyRUMKUldUc1lnb0kzRzBIVTVmRWtNKzVnTEdUNGRvUFhjRFMwY0Q3Y1ZVendDcXhhVkFpSUxUZnk2WTIK"
+    }
   }
 }

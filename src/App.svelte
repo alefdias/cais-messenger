@@ -2,6 +2,7 @@
   import { onMount } from 'svelte'
   import { listen } from '@tauri-apps/api/event'
   import { getCurrentWebview } from '@tauri-apps/api/webview'
+  import { getCurrentWindow, LogicalSize } from '@tauri-apps/api/window'
   import Sidebar from './lib/components/Sidebar.svelte'
   import Chat from './lib/components/Chat.svelte'
   import Agenda from './lib/components/Agenda.svelte'
@@ -9,6 +10,8 @@
   import CallModal from './lib/components/CallModal.svelte'
   import RemoteModal from './lib/components/RemoteModal.svelte'
   import NavRail from './lib/components/NavRail.svelte'
+  import Chamadas from './lib/components/Chamadas.svelte'
+  import Busca from './lib/components/Busca.svelte'
   import { tocarSom } from './lib/sound.js'
   import { api } from './lib/api.js'
 
@@ -29,7 +32,29 @@
   let chamadaComVideo = $state(true)
   let callModal = $state(null)
   let remoteModal = $state(null)
+  let chamadasModal = $state(null)
+  let buscaModal = $state(null)
+  let chamadasAberto = $state(false)
+  let buscaAberto = $state(false)
+  let chamadas = $state([])
+  // Registro da chamada em andamento, para gravar no histórico ao encerrar.
+  let chamadaInfo = null
   let somAtivo = $state(localStorage.getItem('cais_som') !== '0')
+  let modoCompacto = $state(false)
+
+  async function alternarCompacto() {
+    modoCompacto = !modoCompacto
+    try {
+      const win = getCurrentWindow()
+      if (modoCompacto) {
+        await win.setSize(new LogicalSize(260, 460))
+        await win.setAlwaysOnTop(true)
+      } else {
+        await win.setAlwaysOnTop(false)
+        await win.setSize(new LogicalSize(1100, 720))
+      }
+    } catch {}
+  }
 
   function notificar(titulo, corpo) {
     try {
@@ -54,6 +79,31 @@
     setTimeout(() => {
       toasts = toasts.filter((t) => t.id !== id)
     }, 4200)
+  }
+
+  async function abrirChamadas() {
+    chamadasAberto = true
+    try {
+      chamadas = await api.chamadas()
+      await api.marcarChamadasVistas()
+      await carregarBase()
+    } catch (e) {
+      toast(e, 'erro')
+    }
+  }
+
+  function abrirBusca() {
+    buscaAberto = true
+    setTimeout(() => buscaModal?.focar(), 30)
+  }
+
+  async function mudarPresenca(estado) {
+    try {
+      await api.definirPresenca(estado)
+      await carregarBase()
+    } catch (e) {
+      toast(e, 'erro')
+    }
   }
 
   async function carregarBase() {
@@ -134,6 +184,9 @@
       const m = await api.enviar(atual, texto)
       tocarSom('enviar')
       if (!mensagens.some((x) => x.id === m.id)) mensagens = [...mensagens, m]
+      if (m.status === 'pendente') {
+        toast(`${atual} está offline — a mensagem sai sozinha quando ele conectar`, 'info')
+      }
       await carregarBase()
       return true
     } catch (e) {
@@ -152,7 +205,8 @@
       return
     }
     try {
-      await api.enviarArquivo(atual, caminho)
+      // `send_path` compacta a pasta em .zip no backend; arquivo vai direto.
+      await api.enviarCaminho(atual, caminho)
       toast('arquivo colocado na fila de envio', 'ok')
     } catch (e) {
       toast(e, 'erro')
@@ -190,24 +244,67 @@
     chamadaRecebida = null
     chamadaComVideo = video
     chamadaAtiva = true
+    chamadaInfo = {
+      nome: atual,
+      video,
+      direcao: 'enviada',
+      inicio: Date.now(),
+      atendida: false,
+      motivo: null
+    }
 
     try {
       await callModal?.iniciar(atual, video)
     } catch (e) {
       chamadaAtiva = false
+      chamadaInfo = null
       toast(e?.message || 'não consegui acessar microfone/câmera', 'erro')
     }
   }
 
-  function fecharChamada() {
+  /// Grava a chamada no histórico e atualiza o contador de perdidas.
+  async function fecharChamada(motivo = null) {
     chamadaAtiva = false
     chamadaRecebida = null
+
+    const info = chamadaInfo
+    chamadaInfo = null
+    if (!info) return
+
+    const duracao = info.atendida
+      ? Math.max(1, Math.round((Date.now() - info.inicio) / 1000))
+      : 0
+    const status = info.atendida
+      ? 'atendida'
+      : info.direcao === 'recebida'
+        ? motivo === 'recusada'
+          ? 'recusada'
+          : 'perdida'
+        : motivo === 'recusada'
+          ? 'recusada'
+          : 'falhou'
+
+    try {
+      await api.registrarChamada({
+        contato: info.nome,
+        video: info.video,
+        direcao: info.direcao,
+        status,
+        inicio: info.inicio,
+        duracao
+      })
+      if (chamadasAberto) chamadas = await api.chamadas()
+      await carregarBase()
+    } catch {
+      // histórico é secundário: nunca deve atrapalhar o encerramento
+    }
   }
 
   function aceitarChamada(video) {
     chamadaComVideo = video
     chamadaRecebida = null
     chamadaAtiva = true
+    if (chamadaInfo) chamadaInfo.atendida = true
   }
 
   onMount(() => {
@@ -216,6 +313,8 @@
 
     ;(async () => {
       await carregarBase()
+      const preferida = localStorage.getItem('pontolan_status') || 'disponivel'
+      api.definirPresenca(preferida).catch(() => {})
 
       cancelamentos.push(
         await listen('mensagem', async (e) => {
@@ -340,7 +439,25 @@
               return
             }
             chamadaRecebida = { nome: quem, sdp: sinal.sdp, video: !!sinal.video }
+            chamadaComVideo = !!sinal.video
+            chamadaInfo = {
+              nome: quem,
+              video: !!sinal.video,
+              direcao: 'recebida',
+              inicio: Date.now(),
+              atendida: false,
+              motivo: null
+            }
             return
+          }
+
+          // "reject"/"hangup" antes de atender: registra o motivo real.
+          if (
+            chamadaInfo &&
+            !chamadaInfo.atendida &&
+            (sinal.tipo === 'reject' || sinal.tipo === 'hangup')
+          ) {
+            chamadaInfo.motivo = sinal.tipo === 'reject' ? 'recusada' : null
           }
 
           // ICE, answer, hangup e reject vão para o modal: ele enfileira os
@@ -356,7 +473,7 @@
           const paths = event.payload?.paths || []
           if (!paths.length) return
           if (!atual) {
-            toast('abra uma conversa antes de soltar arquivos', 'erro')
+            toast('abra uma conversa antes de soltar arquivos ou pastas', 'erro')
             return
           }
           paths.forEach((p) => enviarArquivo(p))
@@ -364,11 +481,20 @@
       )
     })()
 
+    function atalho(e) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        abrirBusca()
+      }
+    }
+    window.addEventListener('keydown', atalho)
+
     const timer = setInterval(carregarBase, 5000)
 
     return () => {
       vivo = false
       clearInterval(timer)
+      window.removeEventListener('keydown', atalho)
       for (const cancelar of cancelamentos) {
         try {
           cancelar()
@@ -386,52 +512,103 @@
   const contatoChamada = $derived(chamadaRecebida?.nome || atual)
 </script>
 
-<div class="app">
-  <NavRail
-    {somAtivo}
-    onAgenda={() => (agendaAberta = true)}
-    onSom={() => {
-      somAtivo = !somAtivo
-      localStorage.setItem('cais_som', somAtivo ? '1' : '0')
-      toast(somAtivo ? 'Som ativado' : 'Som silenciado')
-    }}
-    onAjustes={() => (configAberta = true)}
-  />
-  <Sidebar
-    {status}
-    {conversas}
-    {descobertos}
-    {atual}
-    onabrir={abrirConversa}
-    onnova={novaConversa}
-    onagenda={() => (agendaAberta = true)}
-    onconfig={() => (configAberta = true)}
-    onadicionar={adicionarDescoberto}
-  />
+<div class="app" class:compacto={modoCompacto}>
+  {#if modoCompacto}
+    <div class="compacto-bar">
+      <span class="compacto-title">PontoLAN</span>
+      <div class="compacto-btns">
+        <button onclick={() => (agendaAberta = true)} title="Agenda">📒</button>
+        <button
+          onclick={() => {
+            somAtivo = !somAtivo
+            localStorage.setItem('cais_som', somAtivo ? '1' : '0')
+          }}
+          title="Som">{somAtivo ? '🔊' : '🔇'}</button
+        >
+        <button onclick={() => (configAberta = true)} title="Ajustes">⚙️</button>
+        <button onclick={alternarCompacto} title="Expandir janela">⤢</button>
+      </div>
+    </div>
+  {:else}
+    <NavRail
+      {somAtivo}
+      perdidas={status?.chamadas_perdidas || 0}
+      onChamadas={abrirChamadas}
+      onBusca={abrirBusca}
+      onAgenda={() => (agendaAberta = true)}
+      onCompacto={alternarCompacto}
+      onSom={() => {
+        somAtivo = !somAtivo
+        localStorage.setItem('cais_som', somAtivo ? '1' : '0')
+        toast(somAtivo ? 'Som ativado' : 'Som silenciado')
+      }}
+      onAjustes={() => (configAberta = true)}
+    />
+  {/if}
+  {#if !modoCompacto || !atual}
+    <Sidebar
+      {status}
+      {conversas}
+      {descobertos}
+      {atual}
+      onabrir={abrirConversa}
+      onnova={novaConversa}
+      onagenda={() => (agendaAberta = true)}
+      onconfig={() => (configAberta = true)}
+      onadicionar={adicionarDescoberto}
+      onstatus={mudarPresenca}
+    />
+  {/if}
 
-  <Chat
-    nome={atual}
-    contato={contatoAtual}
-    {mensagens}
-    {digitando}
-    ofertas={ofertas.filter((o) => o.contato === atual)}
-    {progressos}
-    onenviar={enviar}
-    ondigitar={avisarDigitando}
-    onaceitar={aceitarArquivo}
-    onrecusar={recusarArquivo}
-    onarquivo={enviarArquivo}
-    onconectar={conectarContato}
-    onvoz={() => abrirChamada(false)}
-    onvideo={() => abrirChamada(true)}
-    onremoto={() => remoteModal?.solicitar(atual)}
-  />
+  {#if !modoCompacto || atual}
+    <Chat
+      nome={atual}
+      contato={contatoAtual}
+      {mensagens}
+      {digitando}
+      ofertas={ofertas.filter((o) => o.contato === atual)}
+      {progressos}
+      onenviar={enviar}
+      ondigitar={avisarDigitando}
+      onaceitar={aceitarArquivo}
+      onrecusar={recusarArquivo}
+      onarquivo={enviarArquivo}
+      onconectar={conectarContato}
+      onvoz={() => abrirChamada(false)}
+      onvideo={() => abrirChamada(true)}
+      onremoto={() => remoteModal?.solicitar(atual)}
+      {modoCompacto}
+      onvoltar={() => (atual = null)}
+    />
+  {/if}
 
   <RemoteModal
     bind:this={remoteModal}
     contato={atual}
     onAviso={(msg) => toast(msg)}
     onErro={(msg) => toast(msg, 'erro')}
+  />
+
+  <Chamadas
+    bind:this={chamadasModal}
+    aberto={chamadasAberto}
+    {chamadas}
+    onfechar={() => (chamadasAberto = false)}
+    onabrir={(nome) => {
+      chamadasAberto = false
+      abrirConversa(nome)
+    }}
+    onligar={(nome, video) => {
+      chamadasAberto = false
+      abrirConversa(nome).then(() => abrirChamada(video))
+    }}
+  />
+
+  <Busca
+    bind:this={buscaModal}
+    aberto={buscaAberto}
+    onfechar={() => (buscaAberto = false)}
+    onabrir={(nome) => abrirConversa(nome)}
   />
 
   <CallModal

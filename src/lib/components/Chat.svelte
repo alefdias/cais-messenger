@@ -18,7 +18,9 @@
     onconectar = () => {},
     onvoz = () => {},
     onvideo = () => {},
-    onremoto = () => {}
+    onremoto = () => {},
+    modoCompacto = false,
+    onvoltar = () => {}
   } = $props()
 
   let texto = $state('')
@@ -42,7 +44,18 @@
   let enviando = $state(false)
 
   const online = $derived(!!contato?.online)
-  const statusTexto = $derived(digitando ? 'digitando…' : online ? 'online' : 'offline')
+  const rotulosPresenca = {
+    ocupado: 'ocupado',
+    ausente: 'ausente',
+    nao_perturbe: 'não perturbe'
+  }
+  const statusTexto = $derived(
+    digitando
+      ? 'digitando…'
+      : !online
+        ? 'offline'
+        : rotulosPresenca[contato?.presenca] || 'online'
+  )
   const fingerprint = $derived(contato?.fingerprint || '')
 
   const itens = $derived.by(() => {
@@ -149,6 +162,11 @@
     </div>
   {:else}
     <header class="chat-head">
+      {#if modoCompacto}
+        <button class="btn-icone" onclick={onvoltar} title="Voltar aos contatos" aria-label="Voltar">
+          ←
+        </button>
+      {/if}
       <div class="avatar">{iniciais(nome)}</div>
       <div class="chat-head-info">
         <h2 class="chat-nome">{nome}</h2>
