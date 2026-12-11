@@ -1,5 +1,8 @@
 <script>
   import Modal from './Modal.svelte'
+  import { open } from '@tauri-apps/plugin-dialog'
+  import { check } from '@tauri-apps/plugin-updater'
+  import { relaunch } from '@tauri-apps/plugin-process'
   import { api } from '../api.js'
 
   let {
@@ -13,6 +16,7 @@
   let nome = $state('')
   let senhaRemota = $state(localStorage.getItem('cais_remote_pass') || '')
   let salvando = $state(false)
+  let checandoUpdate = $state(false)
   let carregado = false
 
   $effect(() => {
@@ -56,6 +60,50 @@
     } else {
       localStorage.removeItem('cais_remote_pass')
       toast('senha de acesso remoto removida (sempre pedir permissão)', 'ok')
+    }
+  }
+
+  async function exportarBackup() {
+    try {
+      const caminho = await api.exportarContatos()
+      toast(`Backup salvo em: ${caminho}`, 'ok')
+    } catch (e) {
+      toast(`Erro ao exportar backup: ${e}`, 'erro')
+    }
+  }
+
+  async function importarBackup() {
+    try {
+      const caminho = await open({
+        multiple: false,
+        title: 'Importar backup do PontoLAN',
+        filters: [{ name: 'Backup JSON', extensions: ['json'] }]
+      })
+      if (!caminho || typeof caminho !== 'string') return
+      await api.importarContatos(caminho)
+      toast('Backup importado com sucesso!', 'ok')
+      await onatualizar()
+    } catch (e) {
+      toast(`Erro ao importar backup: ${e}`, 'erro')
+    }
+  }
+
+  async function verificarAtualizacao() {
+    if (checandoUpdate) return
+    checandoUpdate = true
+    try {
+      const update = await check()
+      if (!update) {
+        toast('Você já está na versão mais recente do PontoLAN!', 'ok')
+        return
+      }
+      toast(`Atualização ${update.version} encontrada! Baixando e instalando...`, 'ok')
+      await update.downloadAndInstall()
+      await relaunch()
+    } catch (e) {
+      toast(`Não foi possível verificar atualizações: ${e}`, 'erro')
+    } finally {
+      checandoUpdate = false
     }
   }
 
@@ -126,10 +174,21 @@
 
     <div class="agenda-item">
       <div class="info">
-        <strong>Pasta de dados</strong>
+        <strong>Pasta das conversas e banco de dados</strong>
         <span style="overflow-wrap:anywhere">{dados}</span>
       </div>
       <button class="btn-ghost" onclick={() => copiar(dados, 'caminho')}>Copiar</button>
+    </div>
+
+    <div class="agenda-item">
+      <div class="info">
+        <strong>Backup de contatos e dados</strong>
+        <span>Exporte ou importe sua agenda ao trocar de computador</span>
+      </div>
+      <div style="display:flex;gap:6px">
+        <button class="btn-ghost" onclick={exportarBackup}>Exportar</button>
+        <button class="btn-ghost" onclick={importarBackup}>Importar</button>
+      </div>
     </div>
 
     <div class="agenda-item">
@@ -147,9 +206,12 @@
 
     <div class="agenda-item">
       <div class="info">
-        <strong>Versão</strong>
+        <strong>Versão e atualizações</strong>
         <span>PontoLAN {versao}</span>
       </div>
+      <button class="btn-ghost" onclick={verificarAtualizacao} disabled={checandoUpdate}>
+        {checandoUpdate ? 'Verificando...' : 'Verificar atualização'}
+      </button>
     </div>
   </div>
 

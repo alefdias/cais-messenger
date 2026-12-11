@@ -8,6 +8,7 @@
   import Settings from './lib/components/Settings.svelte'
   import CallModal from './lib/components/CallModal.svelte'
   import GroupCallModal from './lib/components/GroupCallModal.svelte'
+  import OnboardingModal from './lib/components/OnboardingModal.svelte'
   import RemoteModal from './lib/components/RemoteModal.svelte'
   import NavRail from './lib/components/NavRail.svelte'
   import Chamadas from './lib/components/Chamadas.svelte'
@@ -28,6 +29,7 @@
   let toasts = $state([])
   let agendaAberta = $state(false)
   let configAberta = $state(false)
+  let onboardingAberto = $state(false)
   let chamadaAtiva = $state(false)
   let chamadaRecebida = $state(null)
   let chamadaComVideo = $state(true)
@@ -106,7 +108,7 @@
       conversas = cv
       descobertos = d
       if (!localStorage.getItem('cais_nome_definido')) {
-        configAberta = true
+        onboardingAberto = true
       }
     } catch {
       // o backend pode ainda não estar pronto durante o polling
@@ -630,6 +632,16 @@
   onatualizar={() => {
     localStorage.setItem('cais_nome_definido', '1')
     configAberta = false
+    carregarBase()
+  }}
+  {toast}
+/>
+
+<OnboardingModal
+  aberto={onboardingAberto}
+  nomeInicial={status?.nome || ''}
+  onConcluir={() => {
+    onboardingAberto = false
     carregarBase()
   }}
   {toast}
