@@ -29,7 +29,48 @@
   let termoBusca = $state('')
   let buscaEl = $state(null)
   let respondendo = $state(null)
+  let editando = $state(null)
+  let emojisAberto = $state(false)
+  let galeriaAberta = $state(false)
   let urgente = $state(false)
+
+  const listaEmojis = ['😀', '😂', '😍', '👍', '👏', '✅', '❌', '⚠️', '🔥', '💡', '🎉', '❤️', '🙏', '👀', '📄', '📞', '🎥', '🖥️', '🚀', '⏰']
+
+  const edicoesPorMsg = $derived.by(() => {
+    const mapa = {}
+    for (const m of mensagens) {
+      const mEdit = (m.texto || '').match(/^\[edit:([^:]+):([\s\S]+)\]$/)
+      if (mEdit) mapa[mEdit[1]] = mEdit[2]
+    }
+    return mapa
+  })
+
+  const apagadasSet = $derived.by(() => {
+    const s = new Set()
+    for (const m of mensagens) {
+      const mDel = (m.texto || '').match(/^\[del:([^\]]+)\]$/)
+      if (mDel) s.add(mDel[1])
+    }
+    return s
+  })
+
+  const arquivosConversa = $derived(mensagens.filter((m) => m.tipo === 'arquivo' && m.arquivo))
+
+  function apagarMsg(id) {
+    onenviar(`[del:${id}]`)
+  }
+
+  function iniciarEdicao(m) {
+    editando = m
+    texto = edicoesPorMsg[m.id] ?? m.texto ?? ''
+    area?.focus()
+  }
+
+  function inserirEmoji(em) {
+    texto = `${texto}${em}`
+    emojisAberto = false
+    area?.focus()
+  }
   let imagemAmpliada = $state(null)
   let pins = $state(
     (() => {
@@ -207,6 +248,20 @@
     const t = texto.trim()
     if (!t || enviando) return
     enviando = true
+    if (editando) {
+      const alvoId = editando.id
+      editando = null
+      texto = ''
+      try {
+        await onenviar(`[edit:${alvoId}:${t}]`)
+      } finally {
+        enviando = false
+        await tick()
+        crescer(area)
+        area?.focus()
+      }
+      return
+    }
     const base = urgente ? `🚨 [URGENTE] ${t}` : t
     const corpo = respondendo
       ? `> ${(respondendo.texto || respondendo.arquivo?.nome || '').slice(0, 80).replace(/\n/g, ' ')}\n${base}`
@@ -325,6 +380,14 @@
         </button>
         <button
           class="btn-icone"
+          onclick={() => (galeriaAberta = !galeriaAberta)}
+          title="Galeria de arquivos e fotos"
+          aria-label="Galeria de arquivos"
+        >
+          🖼️
+        </button>
+        <button
+          class="btn-icone"
           onclick={() => {
             buscaAberta = !buscaAberta
             if (!buscaAberta) termoBusca = ''
@@ -357,6 +420,36 @@
       </div>
     {/if}
 
+    {#if galeriaAberta}
+      <div class="galeria-box">
+        <div class="galeria-head">
+          <strong>Arquivos e fotos desta conversa ({arquivosConversa.length})</strong>
+          <button type="button" class="btn-ghost" onclick={() => (galeriaAberta = false)}>Fechar</button>
+        </div>
+        {#if arquivosConversa.length === 0}
+          <p class="muted" style="margin:6px 0">Nenhum arquivo trocado ainda.</p>
+        {:else}
+          <div class="galeria-grid">
+            {#each arquivosConversa as m (m.id)}
+              <div class="galeria-item">
+                {#if ehImagem(m.arquivo)}
+                  <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_noninteractive_element_interactions -->
+                  <img
+                    src={urlImagem(m.arquivo.caminho)}
+                    alt={m.arquivo.nome}
+                    onclick={() => (imagemAmpliada = urlImagem(m.arquivo.caminho))}
+                  />
+                {:else}
+                  <div class="galeria-doc">📄</div>
+                {/if}
+                <span title={m.arquivo.nome}>{m.arquivo.nome}</span>
+              </div>
+            {/each}
+          </div>
+        {/if}
+      </div>
+    {/if}
+
     {#if buscaAberta}
       <div style="display:flex;gap:8px;padding:8px 16px;border-bottom:1px solid var(--border);background:var(--bg-soft)">
         <input
@@ -378,7 +471,11 @@
 
     <div class="mensagens" bind:this={lista}>
       {#each itens.filter((it) => {
-        if (it.tipo !== 'dia' && /^\[react:[^:]+:.+\]$/.test(it.m.texto || '')) return false
+        if (
+          it.tipo !== 'dia' &&
+          /^\[(react|edit|del):/.test(it.m.texto || '')
+        )
+          return false
         const q = termoBusca.trim().toLowerCase()
         if (!q) return true
         if (it.tipo === 'dia') return false
@@ -401,6 +498,10 @@
                 <button type="button" onclick={() => reagir(m.id, '👀')} title="Visto">👀</button>
                 <button type="button" onclick={() => { respondendo = m; area?.focus() }} title="Responder">↩</button>
                 <button type="button" onclick={() => fixarMensagem(m)} title="Fixar no topo">📌</button>
+                {#if m.direcao === 'enviada' && m.tipo !== 'arquivo' && !apagadasSet.has(m.id)}
+                  <button type="button" onclick={() => iniciarEdicao(m)} title="Editar">✏️</button>
+                  <button type="button" onclick={() => apagarMsg(m.id)} title="Apagar">🗑️</button>
+                {/if}
               </div>
               {#if m.tipo === 'arquivo' && m.arquivo}
                 {#if ehImagem(m.arquivo)}
@@ -428,12 +529,20 @@
                     {/if}
                   </div>
                 </div>
-              {:else if (m.texto || '').startsWith('> ')}
-                {@const linhas = (m.texto || '').split('\n')}
+              {:else if apagadasSet.has(m.id)}
+                <div class="msg-texto" style="font-style:italic;opacity:0.65">🚫 Mensagem apagada</div>
+              {:else if ((edicoesPorMsg[m.id] ?? m.texto) || '').startsWith('> ')}
+                {@const linhas = ((edicoesPorMsg[m.id] ?? m.texto) || '').split('\n')}
                 <div class="msg-quote">{linhas[0].slice(2)}</div>
-                <div class="msg-texto">{linhas.slice(1).join('\n')}</div>
+                <div class="msg-texto">
+                  {linhas.slice(1).join('\n')}
+                  {#if edicoesPorMsg[m.id]}<small style="opacity:0.65"> (editado)</small>{/if}
+                </div>
               {:else}
-                <div class="msg-texto">{m.texto}</div>
+                <div class="msg-texto">
+                  {edicoesPorMsg[m.id] ?? m.texto}
+                  {#if edicoesPorMsg[m.id]}<small style="opacity:0.65"> (editado)</small>{/if}
+                </div>
               {/if}
               {#if Object.keys(reacoes).length > 0}
                 <div class="msg-reacoes">
@@ -475,6 +584,21 @@
     {/if}
 
     <div class="digitando">{digitando ? `${nome} está digitando…` : ''}</div>
+
+    {#if editando}
+      <div class="reply-banner">
+        <span>✏️ Editando mensagem</span>
+        <button type="button" class="btn-ghost" onclick={() => { editando = null; texto = '' }}>Cancelar</button>
+      </div>
+    {/if}
+
+    {#if emojisAberto}
+      <div class="emoji-box">
+        {#each listaEmojis as em}
+          <button type="button" class="emoji-btn" onclick={() => inserirEmoji(em)}>{em}</button>
+        {/each}
+      </div>
+    {/if}
 
     {#if respondendo}
       <div class="reply-banner">
@@ -530,6 +654,15 @@
         aria-label="Enviar uma pasta"
       >
         📁
+      </button>
+      <button
+        type="button"
+        class="btn-anexo"
+        onclick={() => (emojisAberto = !emojisAberto)}
+        title="Emojis"
+        aria-label="Inserir emoji"
+      >
+        😊
       </button>
       <button
         type="button"
@@ -719,5 +852,74 @@
     border: 1px solid #cbd5e1;
     border-radius: 8px;
     font-size: 12px;
+  }
+  .emoji-box {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 8px 14px;
+    background: #f8fafc;
+    border-top: 1px solid #e2e8f0;
+  }
+  .emoji-btn {
+    border: none;
+    background: transparent;
+    font-size: 18px;
+    padding: 4px 6px;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .emoji-btn:hover {
+    background: #e2e8f0;
+  }
+  .galeria-box {
+    padding: 10px 16px;
+    background: #f8fafc;
+    border-bottom: 1px solid #e2e8f0;
+    max-height: 220px;
+    overflow-y: auto;
+  }
+  .galeria-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+    font-size: 13px;
+  }
+  .galeria-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+    gap: 8px;
+  }
+  .galeria-item {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+  }
+  .galeria-item img {
+    width: 100%;
+    height: 60px;
+    object-fit: cover;
+    border-radius: 6px;
+    cursor: zoom-in;
+  }
+  .galeria-doc {
+    height: 60px;
+    display: grid;
+    place-items: center;
+    font-size: 24px;
+  }
+  .galeria-item span {
+    width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: center;
   }
 </style>

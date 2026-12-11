@@ -174,6 +174,10 @@
           class="conv"
           class:active={c.nome === atual}
           onclick={() => onabrir(c.nome)}
+          ondragover={(e) => {
+            e.preventDefault()
+            if (c.nome !== atual) onabrir(c.nome)
+          }}
         >
           <div class="conv-avatar">
             <div class="avatar">{iniciais(c.nome)}</div>

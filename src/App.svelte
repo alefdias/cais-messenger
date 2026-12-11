@@ -11,6 +11,7 @@
   import OnboardingModal from './lib/components/OnboardingModal.svelte'
   import BroadcastModal from './lib/components/BroadcastModal.svelte'
   import NotasModal from './lib/components/NotasModal.svelte'
+  import GruposModal from './lib/components/GruposModal.svelte'
   import RemoteModal from './lib/components/RemoteModal.svelte'
   import NavRail from './lib/components/NavRail.svelte'
   import Chamadas from './lib/components/Chamadas.svelte'
@@ -34,6 +35,21 @@
   let onboardingAberto = $state(false)
   let broadcastAberto = $state(false)
   let notasAberto = $state(false)
+  let salasAberto = $state(false)
+  let mensagensGrupo = $state(
+    (() => {
+      try {
+        return JSON.parse(localStorage.getItem('pontolan_grupo_msgs') || '[]')
+      } catch {
+        return []
+      }
+    })()
+  )
+
+  function registrarMsgGrupo(item) {
+    mensagensGrupo = [...mensagensGrupo.slice(-199), item]
+    localStorage.setItem('pontolan_grupo_msgs', JSON.stringify(mensagensGrupo))
+  }
   let alertaUrgente = $state(null) // { contato, texto }
   let lembretes = $state(
     (() => {
@@ -356,6 +372,17 @@
           if (!vivo) return
           if (e.payload?.direcao === 'recebida') {
             const txt = e.payload?.texto || ''
+            const matchGrupo = txt.match(/^\[grupo:([^\]]+)\]\s*(.*)$/s)
+            if (matchGrupo) {
+              registrarMsgGrupo({
+                id: e.payload?.id || `${Date.now()}`,
+                grupo: matchGrupo[1],
+                de: e.payload?.contato || 'Colega',
+                texto: matchGrupo[2],
+                hora: new Date().toLocaleTimeString().slice(0, 5),
+                eu: false
+              })
+            }
             if (txt.includes('🚨 [URGENTE]')) {
               if (somAtivo) tocarSom('urgente')
               alertaUrgente = { contato: e.payload?.contato || 'Setor', texto: txt }
@@ -584,6 +611,7 @@
     onBusca={abrirBusca}
     onAgenda={() => (agendaAberta = true)}
     onGrupo={() => groupCallModal?.abrirSeletor()}
+    onSalas={() => (salasAberto = true)}
     onBroadcast={() => (broadcastAberto = true)}
     onNotas={() => (notasAberto = true)}
     onSom={() => {
@@ -721,6 +749,16 @@
   onfechar={() => (notasAberto = false)}
   onAdicionarLembrete={adicionarLembrete}
   onRemoverLembrete={removerLembrete}
+  {toast}
+/>
+
+<GruposModal
+  aberto={salasAberto}
+  {contatos}
+  meuNome={status?.nome || ''}
+  {mensagensGrupo}
+  onfechar={() => (salasAberto = false)}
+  onEnviarGrupo={registrarMsgGrupo}
   {toast}
 />
 

@@ -6,6 +6,7 @@
     onAba = () => {},
     onAgenda = () => {},
     onGrupo = () => {},
+    onSalas = () => {},
     onBroadcast = () => {},
     onNotas = () => {},
     onChamadas = () => {},
@@ -52,6 +53,14 @@
       aria-label="Agenda de IPs"
     >
       📒
+    </button>
+    <button
+      class="rail-btn"
+      onclick={onSalas}
+      title="Grupos de chat (Salas)"
+      aria-label="Grupos de chat"
+    >
+      #️⃣
     </button>
     <button
       class="rail-btn"
