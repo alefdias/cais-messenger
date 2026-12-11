@@ -7,6 +7,7 @@
   import Agenda from './lib/components/Agenda.svelte'
   import Settings from './lib/components/Settings.svelte'
   import CallModal from './lib/components/CallModal.svelte'
+  import GroupCallModal from './lib/components/GroupCallModal.svelte'
   import RemoteModal from './lib/components/RemoteModal.svelte'
   import NavRail from './lib/components/NavRail.svelte'
   import Chamadas from './lib/components/Chamadas.svelte'
@@ -31,6 +32,7 @@
   let chamadaRecebida = $state(null)
   let chamadaComVideo = $state(true)
   let callModal = $state(null)
+  let groupCallModal = $state(null)
   let remoteModal = $state(null)
   let chamadasModal = $state(null)
   let buscaModal = $state(null)
@@ -425,6 +427,15 @@
           const { nome: quem, sinal } = e.payload || {}
           if (!quem || !sinal) return
 
+          if (sinal.grupo) {
+            if (sinal.tipo === 'group-invite') {
+              if (somAtivo) tocarSom('receber')
+              notificar('PontoLAN — Chamada em grupo', `${quem} convidou para uma chamada de vídeo em grupo`)
+            }
+            groupCallModal?.processarSinal(quem, sinal)
+            return
+          }
+
           if (sinal.tipo === 'offer') {
             if (chamadaAtiva) {
               api.enviarSinalChamada(quem, { tipo: 'reject' }).catch(() => {})
@@ -512,6 +523,7 @@
     onChamadas={abrirChamadas}
     onBusca={abrirBusca}
     onAgenda={() => (agendaAberta = true)}
+    onGrupo={() => groupCallModal?.abrirSeletor()}
     onSom={() => {
       somAtivo = !somAtivo
       localStorage.setItem('cais_som', somAtivo ? '1' : '0')
@@ -553,6 +565,14 @@
   <RemoteModal
     bind:this={remoteModal}
     contato={atual}
+    onAviso={(msg) => toast(msg)}
+    onErro={(msg) => toast(msg, 'erro')}
+  />
+
+  <GroupCallModal
+    bind:this={groupCallModal}
+    {contatos}
+    meuNome={status?.nome || ''}
     onAviso={(msg) => toast(msg)}
     onErro={(msg) => toast(msg, 'erro')}
   />

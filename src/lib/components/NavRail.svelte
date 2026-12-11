@@ -5,6 +5,7 @@
     perdidas = 0,
     onAba = () => {},
     onAgenda = () => {},
+    onGrupo = () => {},
     onChamadas = () => {},
     onBusca = () => {},
     onSom = () => {},
@@ -49,6 +50,14 @@
       aria-label="Agenda de IPs"
     >
       📒
+    </button>
+    <button
+      class="rail-btn"
+      onclick={onGrupo}
+      title="Chamada de vídeo em grupo"
+      aria-label="Chamada de vídeo em grupo"
+    >
+      👥
     </button>
   </div>
 
