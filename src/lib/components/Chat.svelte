@@ -29,7 +29,35 @@
   let termoBusca = $state('')
   let buscaEl = $state(null)
   let respondendo = $state(null)
+  let urgente = $state(false)
   let imagemAmpliada = $state(null)
+  let pins = $state(
+    (() => {
+      try {
+        return JSON.parse(localStorage.getItem('pontolan_pins') || '{}')
+      } catch {
+        return {}
+      }
+    })()
+  )
+
+  const pinAtual = $derived(nome ? pins[nome] || null : null)
+
+  function fixarMensagem(m) {
+    if (!nome) return
+    const textoPin = (m.texto || m.arquivo?.nome || '').slice(0, 120)
+    const novo = { ...pins, [nome]: textoPin }
+    pins = novo
+    localStorage.setItem('pontolan_pins', JSON.stringify(novo))
+  }
+
+  function desfixar() {
+    if (!nome) return
+    const novo = { ...pins }
+    delete novo[nome]
+    pins = novo
+    localStorage.setItem('pontolan_pins', JSON.stringify(novo))
+  }
   let rapidasAberto = $state(false)
   let novaRapida = $state('')
   let respostasRapidas = $state(
@@ -179,17 +207,21 @@
     const t = texto.trim()
     if (!t || enviando) return
     enviando = true
+    const base = urgente ? `🚨 [URGENTE] ${t}` : t
     const corpo = respondendo
-      ? `> ${(respondendo.texto || respondendo.arquivo?.nome || '').slice(0, 80).replace(/\n/g, ' ')}\n${t}`
-      : t
+      ? `> ${(respondendo.texto || respondendo.arquivo?.nome || '').slice(0, 80).replace(/\n/g, ' ')}\n${base}`
+      : base
     texto = ''
     const anterior = respondendo
+    const eraUrgente = urgente
     respondendo = null
+    urgente = false
     try {
       const ok = await onenviar(corpo)
       if (!ok) {
         texto = t
         respondendo = anterior
+        urgente = eraUrgente
       }
     } finally {
       enviando = false
@@ -318,6 +350,13 @@
       </div>
     </header>
 
+    {#if pinAtual}
+      <div class="pin-banner">
+        <span>📌 <strong>Fixado:</strong> {pinAtual}</span>
+        <button type="button" class="btn-ghost" onclick={desfixar} title="Desfixar">✕</button>
+      </div>
+    {/if}
+
     {#if buscaAberta}
       <div style="display:flex;gap:8px;padding:8px 16px;border-bottom:1px solid var(--border);background:var(--bg-soft)">
         <input
@@ -361,6 +400,7 @@
                 <button type="button" onclick={() => reagir(m.id, '✅')} title="Confirmado">✅</button>
                 <button type="button" onclick={() => reagir(m.id, '👀')} title="Visto">👀</button>
                 <button type="button" onclick={() => { respondendo = m; area?.focus() }} title="Responder">↩</button>
+                <button type="button" onclick={() => fixarMensagem(m)} title="Fixar no topo">📌</button>
               </div>
               {#if m.tipo === 'arquivo' && m.arquivo}
                 {#if ehImagem(m.arquivo)}
@@ -500,6 +540,16 @@
       >
         ⚡
       </button>
+      <button
+        type="button"
+        class="btn-anexo"
+        style={urgente ? 'background:#dc2626;color:#ffffff' : ''}
+        onclick={() => (urgente = !urgente)}
+        title={urgente ? 'Modo URGENTE ativo (clique para desativar)' : 'Enviar como ALERTA URGENTE'}
+        aria-label="Alerta urgente"
+      >
+        🚨
+      </button>
       <textarea
         bind:this={area}
         value={texto}
@@ -608,15 +658,16 @@
     max-height: 90vh;
     border-radius: 10px;
   }
-  .reply-banner {
+  .reply-banner,
+  .pin-banner {
     display: flex;
     align-items: center;
     justify-content: space-between;
     padding: 6px 14px;
     background: #f8fafc;
-    border-top: 1px solid #e2e8f0;
+    border-bottom: 1px solid #e2e8f0;
     font-size: 12px;
-    color: #475569;
+    color: #0f172a;
   }
   .rapidas-box {
     padding: 10px 14px;

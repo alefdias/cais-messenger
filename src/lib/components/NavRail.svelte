@@ -7,6 +7,7 @@
     onAgenda = () => {},
     onGrupo = () => {},
     onBroadcast = () => {},
+    onNotas = () => {},
     onChamadas = () => {},
     onBusca = () => {},
     onSom = () => {},
@@ -67,6 +68,14 @@
       aria-label="Aviso geral"
     >
       📢
+    </button>
+    <button
+      class="rail-btn"
+      onclick={onNotas}
+      title="Notas salvas e lembretes"
+      aria-label="Notas salvas e lembretes"
+    >
+      📝
     </button>
   </div>
 

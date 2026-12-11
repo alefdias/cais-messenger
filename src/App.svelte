@@ -10,6 +10,7 @@
   import GroupCallModal from './lib/components/GroupCallModal.svelte'
   import OnboardingModal from './lib/components/OnboardingModal.svelte'
   import BroadcastModal from './lib/components/BroadcastModal.svelte'
+  import NotasModal from './lib/components/NotasModal.svelte'
   import RemoteModal from './lib/components/RemoteModal.svelte'
   import NavRail from './lib/components/NavRail.svelte'
   import Chamadas from './lib/components/Chamadas.svelte'
@@ -32,6 +33,42 @@
   let configAberta = $state(false)
   let onboardingAberto = $state(false)
   let broadcastAberto = $state(false)
+  let notasAberto = $state(false)
+  let alertaUrgente = $state(null) // { contato, texto }
+  let lembretes = $state(
+    (() => {
+      try {
+        return JSON.parse(localStorage.getItem('pontolan_lembretes') || '[]')
+      } catch {
+        return []
+      }
+    })()
+  )
+
+  function salvarLembretes(lista) {
+    lembretes = lista
+    localStorage.setItem('pontolan_lembretes', JSON.stringify(lista))
+  }
+
+  function adicionarLembrete(item) {
+    salvarLembretes([...lembretes, item])
+  }
+
+  function removerLembrete(id) {
+    salvarLembretes(lembretes.filter((l) => l.id !== id))
+  }
+
+  async function confirmarUrgente() {
+    if (!alertaUrgente) return
+    const alvo = alertaUrgente.contato
+    alertaUrgente = null
+    if (alvo) {
+      try {
+        await api.enviar(alvo, '✅ Ciente do alerta urgente!')
+        await carregarBase()
+      } catch {}
+    }
+  }
   let chamadaAtiva = $state(false)
   let chamadaRecebida = $state(null)
   let chamadaComVideo = $state(true)
@@ -318,11 +355,18 @@
         await listen('mensagem', async (e) => {
           if (!vivo) return
           if (e.payload?.direcao === 'recebida') {
-            if (somAtivo) tocarSom('receber')
-            notificar(
-              `PontoLAN — ${e.payload?.contato || 'Nova mensagem'}`,
-              e.payload?.texto || e.payload?.arquivo?.nome || 'Novo arquivo recebido'
-            )
+            const txt = e.payload?.texto || ''
+            if (txt.includes('🚨 [URGENTE]')) {
+              if (somAtivo) tocarSom('urgente')
+              alertaUrgente = { contato: e.payload?.contato || 'Setor', texto: txt }
+              notificar(`🚨 URGENTE — ${e.payload?.contato || ''}`, txt)
+            } else {
+              if (somAtivo) tocarSom('receber')
+              notificar(
+                `PontoLAN — ${e.payload?.contato || 'Nova mensagem'}`,
+                txt || e.payload?.arquivo?.nome || 'Novo arquivo recebido'
+              )
+            }
           }
           const { nome, mensagem } = e.payload
           if (nome === atual) {
@@ -497,7 +541,19 @@
     }
     window.addEventListener('keydown', atalho)
 
-    const timer = setInterval(carregarBase, 5000)
+    const timer = setInterval(() => {
+      carregarBase()
+      const agora = Date.now()
+      const vencidos = lembretes.filter((l) => l.disparaEm <= agora)
+      if (vencidos.length > 0) {
+        salvarLembretes(lembretes.filter((l) => l.disparaEm > agora))
+        for (const v of vencidos) {
+          if (somAtivo) tocarSom('urgente')
+          toast(`⏰ Lembrete: ${v.texto}`, 'ok')
+          notificar('⏰ Lembrete — PontoLAN', v.texto)
+        }
+      }
+    }, 5000)
 
     return () => {
       vivo = false
@@ -529,6 +585,7 @@
     onAgenda={() => (agendaAberta = true)}
     onGrupo={() => groupCallModal?.abrirSeletor()}
     onBroadcast={() => (broadcastAberto = true)}
+    onNotas={() => (notasAberto = true)}
     onSom={() => {
       somAtivo = !somAtivo
       localStorage.setItem('cais_som', somAtivo ? '1' : '0')
@@ -657,6 +714,34 @@
   onenviado={carregarBase}
   {toast}
 />
+
+<NotasModal
+  aberto={notasAberto}
+  {lembretes}
+  onfechar={() => (notasAberto = false)}
+  onAdicionarLembrete={adicionarLembrete}
+  onRemoverLembrete={removerLembrete}
+  {toast}
+/>
+
+{#if alertaUrgente}
+  <div style="position:fixed;inset:0;background:rgba(15,23,42,0.65);display:grid;place-items:center;z-index:1300">
+    <div style="background:#ffffff;border:3px solid #dc2626;border-radius:16px;padding:24px;width:420px;max-width:92vw;color:#0f172a;box-shadow:0 20px 50px rgba(220,38,38,0.25)">
+      <div style="color:#dc2626;font-weight:800;font-size:16px;margin-bottom:8px">
+        🚨 ALERTA URGENTE — {alertaUrgente.contato}
+      </div>
+      <p style="font-size:15px;margin:0 0 18px;white-space:pre-wrap">{alertaUrgente.texto}</p>
+      <div style="display:flex;justify-content:flex-end">
+        <button
+          onclick={confirmarUrgente}
+          style="background:#0dbd8b;color:#ffffff;border:none;border-radius:8px;padding:10px 18px;font-weight:700;cursor:pointer"
+        >
+          ✅ Ciente
+        </button>
+      </div>
+    </div>
+  </div>
+{/if}
 
 <Atualizacao />
 

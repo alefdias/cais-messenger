@@ -24,6 +24,8 @@
   let videoRemotoEl = $state(null)
   let mudo = $state(false)
   let cameraOff = $state(false)
+  let compartilhandoTela = $state(false)
+  let telaTrack = null
   let status = $state('Conectando...')
   // Candidatos ICE que chegam antes de o peer local existir ou antes de a
   // oferta ser aplicada. Sem esta fila o lado que atende perde os candidatos
@@ -256,6 +258,38 @@
     streamLocal.getVideoTracks().forEach((t) => (t.enabled = !cameraOff))
   }
 
+  async function alternarTela() {
+    if (!pc) return
+    const sender = pc.getSenders().find((s) => s.track?.kind === 'video')
+    if (compartilhandoTela) {
+      telaTrack?.stop()
+      telaTrack = null
+      compartilhandoTela = false
+      const camTrack = streamLocal?.getVideoTracks()?.[0] || null
+      if (sender && camTrack) await sender.replaceTrack(camTrack)
+      if (videoLocalEl && streamLocal) videoLocalEl.srcObject = streamLocal
+      return
+    }
+    try {
+      const ds = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false })
+      const track = ds.getVideoTracks()[0]
+      if (!track) return
+      telaTrack = track
+      compartilhandoTela = true
+      track.onended = () => {
+        if (compartilhandoTela) alternarTela()
+      }
+      if (sender) {
+        await sender.replaceTrack(track)
+      } else {
+        pc.addTrack(track, ds)
+      }
+      if (videoLocalEl) videoLocalEl.srcObject = ds
+    } catch {
+      onAviso('Compartilhamento de tela cancelado')
+    }
+  }
+
   export function encerrar() {
     const par = parChamada || contato || chamadaRecebida?.nome
     if (par) {
@@ -364,6 +398,9 @@
             {cameraOff ? 'Ligar câmera' : 'Desligar câmera'}
           </button>
         {/if}
+        <button class="btn-ctrl" onclick={alternarTela}>
+          {compartilhandoTela ? 'Parar tela' : '🖥️ Tela'}
+        </button>
         <button class="btn-hangup" onclick={encerrar}>Encerrar</button>
       </div>
     </div>
