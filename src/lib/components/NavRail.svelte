@@ -162,7 +162,7 @@
   }
   .rail-btn.ativo {
     background: #ffffff;
-    border-color: #0dbd8b;
+    border-color: var(--accent);
     box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
   }
 </style>

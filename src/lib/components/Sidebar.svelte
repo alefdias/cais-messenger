@@ -27,6 +27,15 @@
       }
     })(),
   );
+  let meuAvatar = $state(localStorage.getItem("pontolan_avatar") || "");
+
+  $effect(() => {
+    const atualizar = () => {
+      meuAvatar = localStorage.getItem("pontolan_avatar") || "";
+    };
+    window.addEventListener("pontolan-avatar", atualizar);
+    return () => window.removeEventListener("pontolan-avatar", atualizar);
+  });
 
   function alternarFavorito(e, nome) {
     e.stopPropagation();
@@ -94,7 +103,7 @@
       >
         <path
           d="M14 12h36a8 8 0 0 1 8 8v20a8 8 0 0 1-8 8H26l-10 8v-8a8 8 0 0 1-8-8V20a8 8 0 0 1 8-8Z"
-          fill="#0dbd8b"
+          fill="var(--accent)"
         />
         <line
           x1="23"
@@ -110,13 +119,23 @@
       </svg>
     </div>
     <div class="brand-text">
-      <h1>PontoLAN</h1>
+      <h1 style="color:var(--accent)">PontoLAN</h1>
       <span>rede local p2p</span>
     </div>
   </div>
 
   <div class="self">
-    <div class="avatar">{iniciais(nomeSelf)}</div>
+    <div class="avatar" style="overflow:hidden;padding:0">
+      {#if meuAvatar}
+        <img
+          src={meuAvatar}
+          alt={nomeSelf}
+          style="width:100%;height:100%;object-fit:cover;display:block"
+        />
+      {:else}
+        {iniciais(nomeSelf)}
+      {/if}
+    </div>
     <div class="self-info">
       <span class="self-nome">{nomeSelf}</span>
       <span

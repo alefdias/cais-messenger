@@ -20,6 +20,41 @@
       'No momento estou ausente/ocupado, respondo em breve!'
   )
   let corTema = $state(localStorage.getItem('pontolan_accent') || '#0dbd8b')
+  let avatarAtual = $state(localStorage.getItem('pontolan_avatar') || '')
+
+  function escolherAvatar(e) {
+    const file = e.target?.files?.[0]
+    if (!file) return
+    const reader = new FileReader()
+    reader.onload = () => {
+      const img = new Image()
+      img.onload = () => {
+        const canvas = document.createElement('canvas')
+        const size = 160
+        canvas.width = size
+        canvas.height = size
+        const ctx = canvas.getContext('2d')
+        const min = Math.min(img.width, img.height)
+        const sx = (img.width - min) / 2
+        const sy = (img.height - min) / 2
+        ctx.drawImage(img, sx, sy, min, min, 0, 0, size, size)
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.85)
+        avatarAtual = dataUrl
+        localStorage.setItem('pontolan_avatar', dataUrl)
+        window.dispatchEvent(new Event('pontolan-avatar'))
+        toast('Foto de perfil atualizada!', 'ok')
+      }
+      img.src = reader.result
+    }
+    reader.readAsDataURL(file)
+  }
+
+  function removerAvatar() {
+    avatarAtual = ''
+    localStorage.removeItem('pontolan_avatar')
+    window.dispatchEvent(new Event('pontolan-avatar'))
+    toast('Foto de perfil removida', 'ok')
+  }
 
   const coresTema = [
     { nome: 'Verde', hex: '#0dbd8b', strong: '#059669', soft: 'rgba(13, 189, 139, 0.12)' },
@@ -216,6 +251,28 @@
       <div style="display:flex;gap:6px">
         <button class="btn-ghost" onclick={exportarBackup}>Exportar</button>
         <button class="btn-ghost" onclick={importarBackup}>Importar</button>
+      </div>
+    </div>
+
+    <div class="agenda-item">
+      <div class="info">
+        <strong>Foto de perfil</strong>
+        <div style="display:flex;align-items:center;gap:10px;margin-top:6px">
+          {#if avatarAtual}
+            <img
+              src={avatarAtual}
+              alt="Foto de perfil"
+              style="width:42px;height:42px;border-radius:999px;object-fit:cover;border:2px solid var(--accent)"
+            />
+          {/if}
+          <label class="btn-ghost" style="cursor:pointer;display:inline-flex;align-items:center">
+            Escolher foto
+            <input type="file" accept="image/*" onchange={escolherAvatar} style="display:none" />
+          </label>
+          {#if avatarAtual}
+            <button type="button" class="btn-ghost" onclick={removerAvatar}>Remover</button>
+          {/if}
+        </div>
       </div>
     </div>
 

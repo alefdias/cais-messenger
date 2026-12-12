@@ -334,13 +334,13 @@
     <div class="vazio">
       <div class="brand-logo" aria-hidden="true" style="width:64px;height:64px;border-radius:18px">
         <svg viewBox="0 0 64 64" width="42" height="42" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <path d="M14 12h36a8 8 0 0 1 8 8v20a8 8 0 0 1-8 8H26l-10 8v-8a8 8 0 0 1-8-8V20a8 8 0 0 1 8-8Z" fill="#0dbd8b"/>
+          <path d="M14 12h36a8 8 0 0 1 8 8v20a8 8 0 0 1-8 8H26l-10 8v-8a8 8 0 0 1-8-8V20a8 8 0 0 1 8-8Z" fill="var(--accent)"/>
           <line x1="23" y1="30" x2="41" y2="30" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round"/>
           <circle cx="23" cy="30" r="4.8" fill="#ffffff"/>
           <circle cx="41" cy="30" r="4.8" fill="#ffffff"/>
         </svg>
       </div>
-      <h2>PontoLAN</h2>
+      <h2 style="color:var(--accent)">PontoLAN</h2>
       <p>
         Conversa direta entre computadores da mesma rede. Sem conta, sem servidor, sem
         internet.
@@ -751,7 +751,7 @@
     background: #f1f5f9;
   }
   .msg-quote {
-    border-left: 3px solid #0dbd8b;
+    border-left: 3px solid var(--accent);
     background: rgba(15, 23, 42, 0.05);
     padding: 4px 8px;
     border-radius: 4px;
