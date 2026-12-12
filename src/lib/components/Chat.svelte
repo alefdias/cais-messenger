@@ -2,6 +2,7 @@
   import { tick } from 'svelte'
   import { open } from '@tauri-apps/plugin-dialog'
   import { convertFileSrc } from '@tauri-apps/api/core'
+  import { desktopDir } from '@tauri-apps/api/path'
   import { api } from '../api.js'
   import { chaveDia, dia, hora, iniciais, porcento, rotuloStatus, tamanho } from '../format.js'
 
@@ -297,9 +298,11 @@
 
   async function anexar() {
     try {
+      const defaultPath = await desktopDir().catch(() => undefined)
       const escolha = await open({
         multiple: true,
         title: 'Escolher qualquer arquivo',
+        defaultPath,
         filters: [{ name: 'Todos os arquivos (*.*)', extensions: ['*'] }]
       })
       if (!escolha) return
@@ -313,7 +316,13 @@
   // A pasta vira um .zip no backend antes de sair (mesmo protocolo de arquivo).
   async function anexarPasta() {
     try {
-      const escolha = await open({ directory: true, multiple: false, title: 'Escolher pasta' })
+      const defaultPath = await desktopDir().catch(() => undefined)
+      const escolha = await open({
+        directory: true,
+        multiple: false,
+        title: 'Escolher pasta',
+        defaultPath
+      })
       if (!escolha) return
       await onarquivo(Array.isArray(escolha) ? escolha[0] : escolha)
     } catch {
