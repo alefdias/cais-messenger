@@ -778,16 +778,27 @@
   }
   .msg-hover-bar {
     position: absolute;
-    top: -14px;
-    right: 8px;
+    top: -18px;
+    right: 0;
+    left: auto;
     display: none;
+    align-items: center;
+    white-space: nowrap;
     gap: 2px;
     background: #ffffff;
     border: 1px solid #e2e8f0;
     border-radius: 999px;
     padding: 2px 6px;
-    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.1);
-    z-index: 5;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.14);
+    z-index: 30;
+  }
+  .bubble.in .msg-hover-bar {
+    left: 0;
+    right: auto;
+  }
+  .bubble.out .msg-hover-bar {
+    right: 0;
+    left: auto;
   }
   .bubble:hover .msg-hover-bar {
     display: flex;
