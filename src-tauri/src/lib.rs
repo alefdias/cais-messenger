@@ -79,6 +79,26 @@ pub fn run() {
             discovery::iniciar(state.clone());
             zipar::limpar_antigos();
 
+            // Mantém conexões ativas automaticamente em segundo plano (mesmo minimizado/bandeja)
+            let reconectar = state.clone();
+            tauri::async_runtime::spawn(async move {
+                tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+                loop {
+                    if let Ok(contatos) = reconectar.db().listar_contatos() {
+                        for c in contatos {
+                            if !reconectar.esta_online(&c.nome) {
+                                let st = reconectar.clone();
+                                let nome_c = c.nome.clone();
+                                tauri::async_runtime::spawn(async move {
+                                    let _ = net::discar(st, nome_c).await;
+                                });
+                            }
+                        }
+                    }
+                    tokio::time::sleep(std::time::Duration::from_secs(15)).await;
+                }
+            });
+
             configurar_janela(app)?;
             configurar_bandeja(app)?;
 
@@ -152,7 +172,7 @@ fn configurar_bandeja(app: &tauri::App) -> Result<()> {
     use tauri::menu::{Menu, MenuItem};
     use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 
-    let abrir = MenuItem::with_id(app, "abrir", "Abrir Cais Messenger", true, None::<&str>)?;
+    let abrir = MenuItem::with_id(app, "abrir", "Abrir PontoLAN", true, None::<&str>)?;
     let sair = MenuItem::with_id(app, "sair", "Sair", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&abrir, &sair])?;
 
@@ -161,9 +181,9 @@ fn configurar_bandeja(app: &tauri::App) -> Result<()> {
         .cloned()
         .ok_or_else(|| anyhow!("ícone da janela não carregado"))?;
 
-    TrayIconBuilder::with_id("cais")
+    TrayIconBuilder::with_id("pontolan")
         .icon(icone)
-        .tooltip("Cais Messenger")
+        .tooltip("PontoLAN")
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, evento| match evento.id.as_ref() {
