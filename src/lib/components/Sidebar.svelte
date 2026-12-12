@@ -94,35 +94,9 @@
 </script>
 
 <aside class="sidebar">
-  <div class="brand">
-    <div class="brand-logo" aria-hidden="true">
-      <svg
-        viewBox="0 0 64 64"
-        width="26"
-        height="26"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-      >
-        <path
-          d="M14 12h36a8 8 0 0 1 8 8v20a8 8 0 0 1-8 8H26l-10 8v-8a8 8 0 0 1-8-8V20a8 8 0 0 1 8-8Z"
-          fill="var(--accent)"
-        />
-        <line
-          x1="23"
-          y1="30"
-          x2="41"
-          y2="30"
-          stroke="#ffffff"
-          stroke-width="3.5"
-          stroke-linecap="round"
-        />
-        <circle cx="23" cy="30" r="4.8" fill="#ffffff" />
-        <circle cx="41" cy="30" r="4.8" fill="#ffffff" />
-      </svg>
-    </div>
+  <div class="brand" style="padding:16px 16px 8px">
     <div class="brand-text">
-      <h1 style="color:var(--accent)">PontoLAN</h1>
-      <span>rede local p2p</span>
+      <h1 style="font-size:18px;color:var(--text)">Conversas</h1>
     </div>
   </div>
 

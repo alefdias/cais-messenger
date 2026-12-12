@@ -19,6 +19,14 @@
 
 <nav class="rail" aria-label="Menu principal">
   <div class="rail-top">
+    <div class="rail-logo" title="PontoLAN">
+      <svg viewBox="0 0 64 64" width="24" height="24" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M14 12h36a8 8 0 0 1 8 8v20a8 8 0 0 1-8 8H26l-10 8v-8a8 8 0 0 1-8-8V20a8 8 0 0 1 8-8Z" fill="#ffffff"/>
+        <line x1="23" y1="30" x2="41" y2="30" stroke="var(--accent)" stroke-width="3.5" stroke-linecap="round"/>
+        <circle cx="23" cy="30" r="4.8" fill="var(--accent)"/>
+        <circle cx="41" cy="30" r="4.8" fill="var(--accent)"/>
+      </svg>
+    </div>
     <button
       class="rail-btn"
       class:ativo={aba === 'chats'}
@@ -137,7 +145,18 @@
   .rail-bottom {
     display: flex;
     flex-direction: column;
+    align-items: center;
     gap: 6px;
+  }
+  .rail-logo {
+    width: 38px;
+    height: 38px;
+    border-radius: 11px;
+    background: linear-gradient(135deg, var(--accent), var(--accent-strong));
+    display: grid;
+    place-items: center;
+    margin-bottom: 8px;
+    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.28);
   }
   .rail-btn {
     position: relative;
