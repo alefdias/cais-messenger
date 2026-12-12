@@ -363,7 +363,7 @@ pub fn pasta_downloads() -> Result<PathBuf> {
     let base = dirs::download_dir()
         .or_else(|| dirs::home_dir().map(|h| h.join("Downloads")))
         .ok_or_else(|| anyhow!("não encontrei a pasta de downloads"))?;
-    Ok(base.join("Cais Messenger"))
+    Ok(base)
 }
 
 pub fn sanitizar_nome(nome: &str) -> String {
