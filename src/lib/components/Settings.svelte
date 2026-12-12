@@ -224,6 +224,55 @@
 </script>
 
 <Modal titulo="Ajustes" {aberto} {onfechar} largura="560px">
+  <div class="agenda-item" style="margin-bottom:16px;padding:12px 14px">
+    <div
+      class="avatar"
+      style="width:54px;height:54px;flex:0 0 54px;font-size:18px;overflow:hidden;padding:0;border:2px solid var(--accent)"
+    >
+      {#if avatarAtual}
+        <img
+          src={avatarAtual}
+          alt="Foto de perfil"
+          style="width:100%;height:100%;object-fit:cover;display:block"
+        />
+      {:else}
+        {(nome || status?.nome || 'PL').slice(0, 2).toUpperCase()}
+      {/if}
+    </div>
+    <div class="info">
+      <strong>Foto de perfil</strong>
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:6px">
+        <label class="btn primario" style="cursor:pointer;display:inline-flex;align-items:center;padding:6px 12px;font-size:12px">
+          📁 Escolher foto
+          <input type="file" accept="image/*" onchange={escolherAvatar} style="display:none" />
+        </label>
+        <button type="button" class="btn-ghost" onclick={abrirCamera} style="padding:6px 10px;font-size:12px">
+          📷 Tirar foto
+        </button>
+        {#if avatarAtual}
+          <button type="button" class="btn-ghost" onclick={removerAvatar} style="padding:6px 10px;font-size:12px">
+            Remover
+          </button>
+        {/if}
+      </div>
+      {#if cameraAberta}
+        <div style="margin-top:10px;display:flex;flex-direction:column;gap:8px;align-items:flex-start">
+          <video
+            bind:this={videoCamEl}
+            autoplay
+            playsinline
+            muted
+            style="width:180px;height:180px;border-radius:12px;object-fit:cover;background:#0f172a;border:2px solid var(--accent)"
+          ></video>
+          <div style="display:flex;gap:6px">
+            <button type="button" class="btn primario" onclick={capturarFoto}>📸 Capturar</button>
+            <button type="button" class="btn-ghost" onclick={fecharCamera}>Cancelar</button>
+          </div>
+        </div>
+      {/if}
+    </div>
+  </div>
+
   <form onsubmit={salvar}>
     <div class="campo">
       <label for="aj-nome">Nome desta máquina</label>
@@ -294,44 +343,6 @@
       <div style="display:flex;gap:6px">
         <button class="btn-ghost" onclick={exportarBackup}>Exportar</button>
         <button class="btn-ghost" onclick={importarBackup}>Importar</button>
-      </div>
-    </div>
-
-    <div class="agenda-item">
-      <div class="info">
-        <strong>Foto de perfil</strong>
-        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:6px">
-          {#if avatarAtual}
-            <img
-              src={avatarAtual}
-              alt="Foto de perfil"
-              style="width:44px;height:44px;border-radius:999px;object-fit:cover;border:2px solid var(--accent)"
-            />
-          {/if}
-          <label class="btn-ghost" style="cursor:pointer;display:inline-flex;align-items:center">
-            📁 Escolher foto
-            <input type="file" accept="image/*" onchange={escolherAvatar} style="display:none" />
-          </label>
-          <button type="button" class="btn-ghost" onclick={abrirCamera}>📷 Tirar foto</button>
-          {#if avatarAtual}
-            <button type="button" class="btn-ghost" onclick={removerAvatar}>Remover</button>
-          {/if}
-        </div>
-        {#if cameraAberta}
-          <div style="margin-top:10px;display:flex;flex-direction:column;gap:8px;align-items:flex-start">
-            <video
-              bind:this={videoCamEl}
-              autoplay
-              playsinline
-              muted
-              style="width:180px;height:180px;border-radius:12px;object-fit:cover;background:#0f172a;border:2px solid var(--accent)"
-            ></video>
-            <div style="display:flex;gap:6px">
-              <button type="button" class="btn" onclick={capturarFoto}>📸 Capturar</button>
-              <button type="button" class="btn-ghost" onclick={fecharCamera}>Cancelar</button>
-            </div>
-          </div>
-        {/if}
       </div>
     </div>
 

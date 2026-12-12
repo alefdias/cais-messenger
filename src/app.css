@@ -218,8 +218,8 @@ textarea {
   padding: 0 14px;
   border-radius: var(--radius-sm);
   font-weight: 600;
-  color: #04130e;
-  background: linear-gradient(145deg, var(--accent-strong), #0a9c72);
+  color: #ffffff;
+  background: linear-gradient(145deg, var(--accent), var(--accent-strong));
 }
 
 .novo button:active {
@@ -547,9 +547,9 @@ textarea {
 }
 
 .btn.primario {
-  background: linear-gradient(145deg, var(--accent-strong), #0a9c72);
+  background: linear-gradient(145deg, var(--accent), var(--accent-strong));
   border-color: transparent;
-  color: #04130e;
+  color: #ffffff;
 }
 
 .btn.perigo {
@@ -693,7 +693,7 @@ textarea {
 .arquivo-preenchida {
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, #0a9c72, var(--accent-strong));
+  background: linear-gradient(90deg, var(--accent), var(--accent-strong));
   transition: width 0.2s ease;
 }
 
@@ -780,9 +780,9 @@ textarea {
 }
 
 .btn-enviar {
-  background: linear-gradient(145deg, var(--accent-strong), #0a9c72);
+  background: linear-gradient(145deg, var(--accent), var(--accent-strong));
   border-color: transparent;
-  color: #04130e;
+  color: #ffffff;
 }
 
 .btn-enviar:disabled {
