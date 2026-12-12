@@ -36,7 +36,41 @@
   let editando = $state(null)
   let emojisAberto = $state(false)
   let galeriaAberta = $state(false)
+  let menuMaisAberto = $state(false)
+  let enqueteAberta = $state(false)
+  let enquetePergunta = $state('')
+  let enqueteOpcoes = $state(['', ''])
+  let eventoAberto = $state(false)
+  let eventoTitulo = $state('')
+  let eventoDataHora = $state('')
+  let eventoLocal = $state('')
   let urgente = $state(false)
+
+  async function enviarEnquete(e) {
+    e?.preventDefault()
+    const perg = enquetePergunta.trim()
+    const ops = enqueteOpcoes.map((o) => o.trim()).filter(Boolean)
+    if (!perg || ops.length < 2) return
+    const linhas = ops.map((o, i) => `${i + 1}️⃣ ${o}`).join('\n')
+    enqueteAberta = false
+    enquetePergunta = ''
+    enqueteOpcoes = ['', '']
+    await onenviar(`📊 [ENQUETE] ${perg}\n${linhas}`)
+  }
+
+  async function enviarEvento(e) {
+    e?.preventDefault()
+    const tit = eventoTitulo.trim()
+    if (!tit) return
+    const partes = [`📅 [EVENTO] ${tit}`]
+    if (eventoDataHora.trim()) partes.push(`🕒 Quando: ${eventoDataHora.trim()}`)
+    if (eventoLocal.trim()) partes.push(`📍 Local: ${eventoLocal.trim()}`)
+    eventoAberto = false
+    eventoTitulo = ''
+    eventoDataHora = ''
+    eventoLocal = ''
+    await onenviar(partes.join('\n'))
+  }
 
   const listaEmojis = ['😀', '😂', '😍', '👍', '👏', '✅', '❌', '⚠️', '🔥', '💡', '🎉', '❤️', '🙏', '👀', '📄', '📞', '🎥', '🖥️', '🚀', '⏰']
 
@@ -695,24 +729,68 @@
       </div>
     {/if}
 
+    {#if menuMaisAberto}
+      <div class="mais-menu">
+        <button type="button" onclick={() => { menuMaisAberto = false; anexar() }}>
+          📄 Enviar arquivo
+        </button>
+        <button type="button" onclick={() => { menuMaisAberto = false; anexarPasta() }}>
+          📁 Enviar pasta (.zip)
+        </button>
+        <button type="button" onclick={() => { menuMaisAberto = false; enqueteAberta = true; eventoAberto = false }}>
+          📊 Criar enquete
+        </button>
+        <button type="button" onclick={() => { menuMaisAberto = false; eventoAberto = true; enqueteAberta = false }}>
+          📅 Criar evento
+        </button>
+      </div>
+    {/if}
+
+    {#if enqueteAberta}
+      <form class="rapidas-box" onsubmit={enviarEnquete}>
+        <strong style="font-size:13px">📊 Nova enquete</strong>
+        <input bind:value={enquetePergunta} placeholder="Pergunta da enquete..." required />
+        {#each enqueteOpcoes as _, idx}
+          <input bind:value={enqueteOpcoes[idx]} placeholder={`Opção ${idx + 1}`} required={idx < 2} />
+        {/each}
+        <div style="display:flex;gap:6px;justify-content:space-between">
+          <button
+            type="button"
+            class="btn-ghost"
+            onclick={() => (enqueteOpcoes = [...enqueteOpcoes, ''])}
+          >
+            + Opção
+          </button>
+          <div style="display:flex;gap:6px">
+            <button type="button" class="btn-ghost" onclick={() => (enqueteAberta = false)}>Cancelar</button>
+            <button type="submit" class="btn">Enviar enquete</button>
+          </div>
+        </div>
+      </form>
+    {/if}
+
+    {#if eventoAberto}
+      <form class="rapidas-box" onsubmit={enviarEvento}>
+        <strong style="font-size:13px">📅 Novo evento</strong>
+        <input bind:value={eventoTitulo} placeholder="Título (ex.: Reunião da equipe)" required />
+        <input bind:value={eventoDataHora} placeholder="Data e horário (ex.: Hoje às 15:00)" />
+        <input bind:value={eventoLocal} placeholder="Local ou setor (ex.: Sala 2 / Farmácia)" />
+        <div style="display:flex;gap:6px;justify-content:flex-end">
+          <button type="button" class="btn-ghost" onclick={() => (eventoAberto = false)}>Cancelar</button>
+          <button type="submit" class="btn">Enviar evento</button>
+        </div>
+      </form>
+    {/if}
+
     <form class="composer" onsubmit={enviar}>
       <button
         type="button"
         class="btn-anexo"
-        onclick={anexar}
-        title="Anexar arquivo"
-        aria-label="Anexar arquivo"
+        onclick={() => (menuMaisAberto = !menuMaisAberto)}
+        title="Anexar arquivo, pasta, enquete ou evento"
+        aria-label="Mais opções"
       >
         +
-      </button>
-      <button
-        type="button"
-        class="btn-anexo"
-        onclick={anexarPasta}
-        title="Enviar uma pasta inteira (vira um .zip)"
-        aria-label="Enviar uma pasta"
-      >
-        📁
       </button>
       <button
         type="button"
@@ -916,12 +994,35 @@
     display: flex;
     gap: 6px;
   }
-  .rapidas-add input {
+  .rapidas-add input,
+  .rapidas-box input {
     flex: 1;
     padding: 6px 10px;
     border: 1px solid #cbd5e1;
     border-radius: 8px;
     font-size: 12px;
+  }
+  .mais-menu {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 8px 14px;
+    background: #f8fafc;
+    border-top: 1px solid #e2e8f0;
+  }
+  .mais-menu button {
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #0f172a;
+    border-radius: 999px;
+    padding: 6px 12px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .mais-menu button:hover {
+    border-color: var(--accent);
+    background: var(--accent-soft);
   }
   .emoji-box {
     display: flex;
