@@ -84,7 +84,7 @@ pub fn run() {
             tauri::async_runtime::spawn(async move {
                 tokio::time::sleep(std::time::Duration::from_secs(3)).await;
                 loop {
-                    if let Ok(contatos) = reconectar.db().listar_contatos() {
+                    if let Ok(contatos) = reconectar.db().contatos() {
                         for c in contatos {
                             if !reconectar.esta_online(&c.nome) {
                                 let st = reconectar.clone();
