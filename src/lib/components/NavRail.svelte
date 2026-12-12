@@ -4,6 +4,7 @@
     somAtivo = true,
     perdidas = 0,
     onAba = () => {},
+    onDescobrir = () => {},
     onAgenda = () => {},
     onGrupo = () => {},
     onSalas = () => {},
@@ -26,6 +27,14 @@
       aria-label="Todas as conversas"
     >
       🏠
+    </button>
+    <button
+      class="rail-btn"
+      onclick={onDescobrir}
+      title="Descobrir computadores na rede (Adicionar amigos)"
+      aria-label="Descobrir na rede"
+    >
+      🌐
     </button>
     <button
       class="rail-btn"

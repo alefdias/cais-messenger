@@ -12,6 +12,7 @@
     onagenda = () => {},
     onconfig = () => {},
     onadicionar = () => {},
+    ondescobrir = () => {},
   } = $props();
 
   let alvo = $state("");
@@ -170,18 +171,22 @@
     ></span>
   </div>
 
-  <form class="novo" onsubmit={abrirNova}>
+  <div class="novo">
     <input
-      bind:value={alvo}
-      placeholder="nome do computador"
-      aria-label="Nome do computador para conectar"
+      bind:value={filtro}
+      placeholder="🔍 Buscar conversa ou amigo..."
+      aria-label="Buscar conversas"
       autocomplete="off"
       spellcheck="false"
     />
-    <button type="submit" disabled={buscando || !alvo.trim()}>
-      {buscando ? "…" : "Abrir"}
+    <button
+      type="button"
+      onclick={ondescobrir}
+      title="Procurar computadores na rede e adicionar amigo"
+    >
+      + Rede
     </button>
-  </form>
+  </div>
 
   {#if descobertos.length > 0}
     <div class="secao">

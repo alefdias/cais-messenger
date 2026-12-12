@@ -14,6 +14,7 @@
   import BroadcastModal from './lib/components/BroadcastModal.svelte'
   import NotasModal from './lib/components/NotasModal.svelte'
   import GruposModal from './lib/components/GruposModal.svelte'
+  import DescobrirModal from './lib/components/DescobrirModal.svelte'
   import RemoteModal from './lib/components/RemoteModal.svelte'
   import NavRail from './lib/components/NavRail.svelte'
   import Chamadas from './lib/components/Chamadas.svelte'
@@ -38,6 +39,7 @@
   let broadcastAberto = $state(false)
   let notasAberto = $state(false)
   let salasAberto = $state(false)
+  let descobrirAberto = $state(false)
   let mensagensGrupo = $state(
     (() => {
       try {
@@ -752,6 +754,7 @@
     perdidas={status?.chamadas_perdidas || 0}
     onChamadas={abrirChamadas}
     onBusca={abrirBusca}
+    onDescobrir={() => (descobrirAberto = true)}
     onAgenda={() => (agendaAberta = true)}
     onGrupo={() => groupCallModal?.abrirSeletor()}
     onSalas={() => (salasAberto = true)}
@@ -776,6 +779,7 @@
     onconfig={() => (configAberta = true)}
     onadicionar={adicionarDescoberto}
     onstatus={mudarPresenca}
+    ondescobrir={() => (descobrirAberto = true)}
   />
 
   <div style="display:flex;flex-direction:column;flex:1;min-width:0;min-height:0">
@@ -911,6 +915,15 @@
   onfechar={() => (salasAberto = false)}
   onEnviarGrupo={registrarMsgGrupo}
   {toast}
+/>
+
+<DescobrirModal
+  aberto={descobrirAberto}
+  {descobertos}
+  onfechar={() => (descobrirAberto = false)}
+  onadicionar={adicionarDescoberto}
+  onnova={novaConversa}
+  onatualizar={carregarBase}
 />
 
 {#if encaminhando}
