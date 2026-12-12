@@ -46,23 +46,78 @@
   let eventoLocal = $state('')
   let urgente = $state(false)
 
+  const votosPorEnquete = $derived.by(() => {
+    // { [pollId]: { [remetente]: optionIndex } }
+    const mapa = {}
+    for (const m of mensagens) {
+      const mv = (m.texto || '').match(/^\[vote:([^:]+):(\d+)\]$/)
+      if (mv) {
+        const [, pid, idxStr] = mv
+        const quem = m.direcao === 'enviada' ? '__eu__' : (m.contato || 'colega')
+        if (!mapa[pid]) mapa[pid] = {}
+        mapa[pid][quem] = Number(idxStr)
+      }
+    }
+    return mapa
+  })
+
+  const rsvpPorEvento = $derived.by(() => {
+    // { [evId]: { [remetente]: 'sim' | 'nao' } }
+    const mapa = {}
+    for (const m of mensagens) {
+      const mr = (m.texto || '').match(/^\[rsvp:([^:]+):(sim|nao)\]$/)
+      if (mr) {
+        const [, eid, resp] = mr
+        const quem = m.direcao === 'enviada' ? '__eu__' : (m.contato || 'colega')
+        if (!mapa[eid]) mapa[eid] = {}
+        mapa[eid][quem] = resp
+      }
+    }
+    return mapa
+  })
+
+  function parseEnquete(texto) {
+    const linhas = (texto || '').split('\n')
+    const head = linhas[0]?.match(/^📊 \[ENQUETE:([^\]]+)\]\s*(.+)$/)
+    if (!head) return null
+    const opcoes = linhas.slice(1).map((l) => l.replace(/^\d+\|/, '').trim()).filter(Boolean)
+    return { id: head[1], pergunta: head[2], opcoes }
+  }
+
+  function parseEvento(texto) {
+    const linhas = (texto || '').split('\n')
+    const head = linhas[0]?.match(/^📅 \[EVENTO:([^\]]+)\]\s*(.+)$/)
+    if (!head) return null
+    return { id: head[1], titulo: head[2], detalhes: linhas.slice(1).filter(Boolean) }
+  }
+
+  function votarEnquete(pid, idx) {
+    onenviar(`[vote:${pid}:${idx}]`)
+  }
+
+  function responderEvento(eid, resp) {
+    onenviar(`[rsvp:${eid}:${resp}]`)
+  }
+
   async function enviarEnquete(e) {
     e?.preventDefault()
     const perg = enquetePergunta.trim()
     const ops = enqueteOpcoes.map((o) => o.trim()).filter(Boolean)
     if (!perg || ops.length < 2) return
-    const linhas = ops.map((o, i) => `${i + 1}️⃣ ${o}`).join('\n')
+    const pid = `p${Date.now()}`
+    const linhas = ops.map((o, i) => `${i}|${o}`).join('\n')
     enqueteAberta = false
     enquetePergunta = ''
     enqueteOpcoes = ['', '']
-    await onenviar(`📊 [ENQUETE] ${perg}\n${linhas}`)
+    await onenviar(`📊 [ENQUETE:${pid}] ${perg}\n${linhas}`)
   }
 
   async function enviarEvento(e) {
     e?.preventDefault()
     const tit = eventoTitulo.trim()
     if (!tit) return
-    const partes = [`📅 [EVENTO] ${tit}`]
+    const eid = `e${Date.now()}`
+    const partes = [`📅 [EVENTO:${eid}] ${tit}`]
     if (eventoDataHora.trim()) partes.push(`🕒 Quando: ${eventoDataHora.trim()}`)
     if (eventoLocal.trim()) partes.push(`📍 Local: ${eventoLocal.trim()}`)
     eventoAberto = false
@@ -545,7 +600,7 @@
       {#each itens.filter((it) => {
         if (
           it.tipo !== 'dia' &&
-          /^\[(react|edit|del):/.test(it.m.texto || '')
+          /^\[(react|edit|del|vote|rsvp):/.test(it.m.texto || '')
         )
           return false
         const q = termoBusca.trim().toLowerCase()
@@ -624,6 +679,60 @@
                 </div>
               {:else if apagadasSet.has(m.id)}
                 <div class="msg-texto" style="font-style:italic;opacity:0.65">🚫 Mensagem apagada</div>
+              {:else if parseEnquete(m.texto)}
+                {@const enq = parseEnquete(m.texto)}
+                {@const votosMap = votosPorEnquete[enq.id] || {}}
+                {@const listaVotos = Object.values(votosMap)}
+                {@const totalVotos = listaVotos.length}
+                {@const meuVoto = votosMap.__eu__}
+                <div class="poll-card">
+                  <div class="poll-title">📊 {enq.pergunta}</div>
+                  {#each enq.opcoes as op, idx (idx)}
+                    {@const qtd = listaVotos.filter((v) => v === idx).length}
+                    {@const p = totalVotos ? Math.round((qtd / totalVotos) * 100) : 0}
+                    <button
+                      type="button"
+                      class="poll-opt"
+                      class:escolhida={meuVoto === idx}
+                      onclick={() => votarEnquete(enq.id, idx)}
+                    >
+                      <div class="poll-bar" style={`width:${p}%`}></div>
+                      <span class="poll-lbl">{op}</span>
+                      <span class="poll-stat">{qtd} ({p}%)</span>
+                    </button>
+                  {/each}
+                  <div class="poll-foot">{totalVotos} voto(s) · clique para votar</div>
+                </div>
+              {:else if parseEvento(m.texto)}
+                {@const ev = parseEvento(m.texto)}
+                {@const rsvpMap = rsvpPorEvento[ev.id] || {}}
+                {@const sims = Object.values(rsvpMap).filter((v) => v === 'sim').length}
+                {@const naos = Object.values(rsvpMap).filter((v) => v === 'nao').length}
+                {@const minhaResp = rsvpMap.__eu__}
+                <div class="poll-card">
+                  <div class="poll-title">📅 {ev.titulo}</div>
+                  {#each ev.detalhes as d}
+                    <div style="font-size:12px;color:#475569">{d}</div>
+                  {/each}
+                  <div style="display:flex;gap:6px;margin-top:6px">
+                    <button
+                      type="button"
+                      class="poll-opt"
+                      class:escolhida={minhaResp === 'sim'}
+                      onclick={() => responderEvento(ev.id, 'sim')}
+                    >
+                      ✅ Vou ({sims})
+                    </button>
+                    <button
+                      type="button"
+                      class="poll-opt"
+                      class:escolhida={minhaResp === 'nao'}
+                      onclick={() => responderEvento(ev.id, 'nao')}
+                    >
+                      ❌ Não ({naos})
+                    </button>
+                  </div>
+                </div>
               {:else if ((edicoesPorMsg[m.id] ?? m.texto) || '').startsWith('> ')}
                 {@const linhas = ((edicoesPorMsg[m.id] ?? m.texto) || '').split('\n')}
                 <div class="msg-quote">{linhas[0].slice(2)}</div>
@@ -1023,6 +1132,59 @@
   .mais-menu button:hover {
     border-color: var(--accent);
     background: var(--accent-soft);
+  }
+  .poll-card {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 230px;
+  }
+  .poll-title {
+    font-weight: 700;
+    font-size: 14px;
+    color: #0f172a;
+  }
+  .poll-opt {
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 10px;
+    border-radius: 8px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #0f172a;
+    font-size: 13px;
+    cursor: pointer;
+    text-align: left;
+  }
+  .poll-opt.escolhida {
+    border-color: var(--accent);
+    font-weight: 700;
+  }
+  .poll-bar {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    background: var(--accent-soft);
+    pointer-events: none;
+    transition: width 0.25s ease;
+  }
+  .poll-lbl,
+  .poll-stat {
+    position: relative;
+    z-index: 1;
+  }
+  .poll-stat {
+    font-size: 11px;
+    color: #64748b;
+  }
+  .poll-foot {
+    font-size: 11px;
+    color: #64748b;
   }
   .emoji-box {
     display: flex;
