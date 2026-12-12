@@ -174,18 +174,12 @@
   <div class="novo">
     <input
       bind:value={filtro}
-      placeholder="🔍 Buscar conversa ou amigo..."
+      placeholder="Buscar conversa..."
       aria-label="Buscar conversas"
       autocomplete="off"
       spellcheck="false"
+      style="border-radius:999px;padding-left:14px"
     />
-    <button
-      type="button"
-      onclick={ondescobrir}
-      title="Procurar computadores na rede e adicionar amigo"
-    >
-      + Rede
-    </button>
   </div>
 
   {#if descobertos.length > 0}
@@ -279,15 +273,10 @@
           <span>
             {filtro.trim()
               ? `nenhum nome com “${filtro.trim()}”`
-              : "digite o nome de uma máquina acima"}
+              : "clique no globo na barra esquerda para descobrir PCs na rede"}
           </span>
         </div>
       </li>
     {/each}
   </ul>
-
-  <div class="sidebar-foot">
-    <button class="btn-ghost" onclick={onagenda}>Agenda</button>
-    <button class="btn-ghost" onclick={onconfig}>Ajustes</button>
-  </div>
 </aside>
