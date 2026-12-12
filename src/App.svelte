@@ -2,6 +2,8 @@
   import { onMount } from 'svelte'
   import { listen } from '@tauri-apps/api/event'
   import { getCurrentWebview } from '@tauri-apps/api/webview'
+  import { check } from '@tauri-apps/plugin-updater'
+  import { relaunch } from '@tauri-apps/plugin-process'
   import Sidebar from './lib/components/Sidebar.svelte'
   import Chat from './lib/components/Chat.svelte'
   import Agenda from './lib/components/Agenda.svelte'
@@ -52,7 +54,58 @@
   }
   let alertaUrgente = $state(null) // { contato, texto }
   let encaminhando = $state(null) // mensagem a encaminhar
+  let updateDisponivel = $state(null) // objeto update do Tauri
+  let atualizandoApp = $state(false)
+  let notifMensagem = $state(null) // { contato, texto }
+  let notifTimer = null
+  let avatares = $state(
+    (() => {
+      try {
+        return JSON.parse(localStorage.getItem('pontolan_avatares_peers') || '{}')
+      } catch {
+        return {}
+      }
+    })()
+  )
   const ultimoAutoReply = new Map()
+
+  function enviarMeuAvatarParaOnline() {
+    const meu = localStorage.getItem('pontolan_avatar') || ''
+    if (!meu) return
+    for (const c of contatos) {
+      if (c.online) {
+        api.enviarSinalRemoto(c.nome, { tipo: 'avatar', dataUrl: meu }).catch(() => {})
+      }
+    }
+  }
+
+  function mostrarNotifMensagem(contato, texto) {
+    notifMensagem = { contato, texto }
+    if (notifTimer) clearTimeout(notifTimer)
+    notifTimer = setTimeout(() => {
+      notifMensagem = null
+    }, 10000)
+  }
+
+  async function instalarUpdateBanner() {
+    if (!updateDisponivel || atualizandoApp) return
+    atualizandoApp = true
+    try {
+      toast(`Baixando PontoLAN ${updateDisponivel.version}...`, 'ok')
+      await updateDisponivel.downloadAndInstall()
+      await relaunch()
+    } catch (e) {
+      toast(`Erro ao atualizar: ${e}`, 'erro')
+      atualizandoApp = false
+    }
+  }
+
+  function dispensarUpdate(naoMostrarMais = false) {
+    if (naoMostrarMais && updateDisponivel?.version) {
+      localStorage.setItem('pontolan_skip_update', updateDisponivel.version)
+    }
+    updateDisponivel = null
+  }
 
   // Restaura cor de tema salva
   try {
@@ -421,10 +474,12 @@
               notificar(`🚨 URGENTE — ${e.payload?.contato || ''}`, txt)
             } else {
               if (somAtivo) tocarSom('receber')
-              notificar(
-                `PontoLAN — ${e.payload?.contato || 'Nova mensagem'}`,
-                txt || e.payload?.arquivo?.nome || 'Novo arquivo recebido'
-              )
+              const previa = txt || e.payload?.arquivo?.nome || 'Novo arquivo recebido'
+              const quemEnviou = e.payload?.contato || 'Nova mensagem'
+              if (quemEnviou !== atual && !/^\[(react|edit|del):/.test(txt)) {
+                mostrarNotifMensagem(quemEnviou, previa)
+              }
+              notificar(`PontoLAN — ${quemEnviou}`, previa)
             }
             // Auto-resposta quando Ausente ou Ocupado (max 1x a cada 5 min por contato)
             const st = localStorage.getItem('pontolan_status') || 'disponivel'
@@ -540,6 +595,14 @@
           if (!vivo) return
           const { nome: quem, sinal } = e.payload || {}
           if (quem && sinal) {
+            if (sinal.tipo === 'avatar' && typeof sinal.dataUrl === 'string') {
+              const novo = { ...avatares, [quem]: sinal.dataUrl }
+              avatares = novo
+              try {
+                localStorage.setItem('pontolan_avatares_peers', JSON.stringify(novo))
+              } catch {}
+              return
+            }
             if (sinal.tipo === 'request') {
               if (somAtivo) tocarSom('receber')
               notificar('PontoLAN — Acesso remoto', `${quem} solicitou acesso remoto`)
@@ -635,6 +698,19 @@
       }
     }, 5000)
 
+    // Checa atualização silenciosamente ao abrir o app
+    setTimeout(async () => {
+      enviarMeuAvatarParaOnline()
+      try {
+        const up = await check()
+        if (up && localStorage.getItem('pontolan_skip_update') !== up.version) {
+          updateDisponivel = up
+        }
+      } catch {}
+    }, 4000)
+
+    window.addEventListener('pontolan-avatar', enviarMeuAvatarParaOnline)
+
     return () => {
       vivo = false
       clearInterval(timer)
@@ -681,6 +757,7 @@
     {conversas}
     {descobertos}
     {atual}
+    {avatares}
     onabrir={abrirConversa}
     onnova={novaConversa}
     onagenda={() => (agendaAberta = true)}
@@ -705,6 +782,7 @@
     <Chat
       nome={atual}
       contato={contatoAtual}
+      avatarRemoto={atual ? avatares[atual] || '' : ''}
       {mensagens}
       {digitando}
       ofertas={ofertas.filter((o) => o.contato === atual)}
@@ -844,6 +922,74 @@
         <button type="button" class="btn-ghost" onclick={() => (encaminhando = null)}>Cancelar</button>
       </div>
     </div>
+  </div>
+{/if}
+
+{#if updateDisponivel}
+  <div style="position:fixed;top:14px;right:16px;z-index:1280;background:#ffffff;border:2px solid var(--accent);border-radius:14px;padding:14px 16px;width:340px;max-width:92vw;box-shadow:0 16px 40px rgba(15,23,42,0.16);color:#0f172a">
+    <div style="font-weight:700;font-size:14px;margin-bottom:4px">
+      🚀 Nova atualização disponível (v{updateDisponivel.version})
+    </div>
+    <p style="margin:0 0 12px;font-size:12px;color:#64748b">
+      Uma versão mais recente do PontoLAN está pronta para instalar.
+    </p>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end">
+      <button
+        type="button"
+        class="btn"
+        onclick={instalarUpdateBanner}
+        disabled={atualizandoApp}
+        style="font-size:12px;padding:6px 12px"
+      >
+        {atualizandoApp ? 'Atualizando...' : 'Atualizar agora'}
+      </button>
+      <button
+        type="button"
+        class="btn-ghost"
+        onclick={() => dispensarUpdate(false)}
+        style="font-size:12px;padding:6px 10px"
+      >
+        Dispensar
+      </button>
+      <button
+        type="button"
+        class="btn-ghost"
+        onclick={() => dispensarUpdate(true)}
+        style="font-size:12px;padding:6px 10px;color:#64748b"
+      >
+        Não mostrar mais
+      </button>
+    </div>
+  </div>
+{/if}
+
+{#if notifMensagem}
+  <div style="position:fixed;bottom:18px;right:18px;z-index:1270;background:#ffffff;border:1px solid var(--border);border-left:4px solid var(--accent);border-radius:12px;padding:12px 14px;width:320px;max-width:90vw;box-shadow:0 14px 36px rgba(15,23,42,0.16);display:flex;align-items:flex-start;gap:10px;color:#0f172a">
+    <button
+      type="button"
+      onclick={() => {
+        const alvo = notifMensagem.contato
+        notifMensagem = null
+        abrirConversa(alvo)
+      }}
+      style="flex:1;text-align:left;border:none;background:transparent;cursor:pointer;padding:0;color:inherit"
+    >
+      <div style="font-weight:700;font-size:13px;color:var(--accent);margin-bottom:2px">
+        💬 {notifMensagem.contato}
+      </div>
+      <div style="font-size:13px;color:#334155;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">
+        {notifMensagem.texto}
+      </div>
+      <div style="font-size:11px;color:#94a3b8;margin-top:4px">Clique para abrir a conversa</div>
+    </button>
+    <button
+      type="button"
+      onclick={() => (notifMensagem = null)}
+      title="Fechar notificação"
+      style="border:none;background:transparent;cursor:pointer;color:#94a3b8;font-size:14px;padding:2px 4px"
+    >
+      ✕
+    </button>
   </div>
 {/if}
 

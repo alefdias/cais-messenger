@@ -8,6 +8,7 @@
   let {
     nome = null,
     contato = null,
+    avatarRemoto = '',
     mensagens = [],
     digitando = false,
     ofertas = [],
@@ -351,7 +352,17 @@
     </div>
   {:else}
     <header class="chat-head">
-      <div class="avatar">{iniciais(nome)}</div>
+      <div class="avatar" style="overflow:hidden;padding:0">
+        {#if avatarRemoto}
+          <img
+            src={avatarRemoto}
+            alt={nome}
+            style="width:100%;height:100%;object-fit:cover;display:block"
+          />
+        {:else}
+          {iniciais(nome)}
+        {/if}
+      </div>
       <div class="chat-head-info">
         <h2 class="chat-nome">{nome}</h2>
         <div class="chat-status">

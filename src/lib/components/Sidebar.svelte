@@ -6,6 +6,7 @@
     conversas = [],
     descobertos = [],
     atual = null,
+    avatares = {},
     onabrir = () => {},
     onnova = () => {},
     onagenda = () => {},
@@ -224,7 +225,17 @@
           }}
         >
           <div class="conv-avatar">
-            <div class="avatar">{iniciais(c.nome)}</div>
+            <div class="avatar" style="overflow:hidden;padding:0">
+              {#if avatares[c.nome]}
+                <img
+                  src={avatares[c.nome]}
+                  alt={c.nome}
+                  style="width:100%;height:100%;object-fit:cover;display:block"
+                />
+              {:else}
+                {iniciais(c.nome)}
+              {/if}
+            </div>
             <span class="dot" class:online={!!c.online}></span>
           </div>
           <div class="conv-body">
