@@ -67,7 +67,7 @@
       <div class="onb-head">
         <div class="onb-logo">
           <svg viewBox="0 0 64 64" width="32" height="32" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path d="M14 12h36a8 8 0 0 1 8 8v20a8 8 0 0 1-8 8H26l-10 8v-8a8 8 0 0 1-8-8V20a8 8 0 0 1 8-8Z" fill="#0dbd8b"/>
+            <path d="M14 12h36a8 8 0 0 1 8 8v20a8 8 0 0 1-8 8H26l-10 8v-8a8 8 0 0 1-8-8V20a8 8 0 0 1 8-8Z" fill="var(--accent)"/>
             <line x1="23" y1="30" x2="41" y2="30" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round"/>
             <circle cx="23" cy="30" r="4.8" fill="#ffffff"/>
             <circle cx="41" cy="30" r="4.8" fill="#ffffff"/>
@@ -182,11 +182,11 @@
     color: #0f172a;
   }
   .onb-choice:hover {
-    border-color: #0dbd8b;
+    border-color: var(--accent);
   }
   .onb-choice.primary {
-    background: rgba(13, 189, 139, 0.1);
-    border-color: #0dbd8b;
+    background: var(--accent-soft);
+    border-color: var(--accent);
   }
   .onb-choice span {
     font-size: 12px;
@@ -218,7 +218,7 @@
     margin-top: 6px;
   }
   .btn-ok {
-    background: #0dbd8b;
+    background: linear-gradient(135deg, var(--accent), var(--accent-strong));
     color: #ffffff;
     border: none;
     border-radius: 8px;
@@ -231,3 +231,4 @@
     cursor: not-allowed;
   }
 </style>
+
