@@ -255,6 +255,81 @@
     }
     .lightbox.open { display: grid; }
     .lightbox img { max-width: 94vw; max-height: 90vh; border-radius: 12px; }
+
+    /* Passos, Setores, Novidades, FAQ */
+    .steps-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 20px;
+    }
+    .step-card {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+    }
+    .step-num {
+      width: 34px;
+      height: 34px;
+      border-radius: 999px;
+      background: var(--accent);
+      color: #ffffff;
+      font-weight: 800;
+      display: grid;
+      place-items: center;
+      margin-bottom: 12px;
+    }
+    .step-card h3 { margin-bottom: 6px; font-size: 1.05rem; }
+    .step-card p { font-size: 0.92rem; color: var(--muted); }
+    .faq-list {
+      max-width: 780px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    details.faq-item {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 20px;
+    }
+    details.faq-item summary {
+      font-weight: 700;
+      cursor: pointer;
+      list-style: none;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    details.faq-item summary::after {
+      content: "+";
+      color: var(--accent);
+      font-size: 20px;
+      font-weight: 700;
+    }
+    details.faq-item[open] summary::after { content: "−"; }
+    details.faq-item p {
+      margin-top: 10px;
+      color: var(--muted);
+      font-size: 0.94rem;
+    }
+    .changelog-box {
+      max-width: 820px;
+      margin: 0 auto;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 26px;
+    }
+    .changelog-box ul {
+      padding-left: 20px;
+      color: var(--muted);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 12px;
+    }
   </style>
 </head>
 <body>
@@ -267,10 +342,10 @@
       <div class="nav-links">
         <a href="#recursos">Recursos</a>
         <a href="#telas">Telas</a>
-        <a href="#comparativo">Por que PontoLAN</a>
+        <a href="#faq">FAQ</a>
         <a href="sobre.html">Sobre</a>
-        <a class="btn btn-primary" href="https://github.com/alefdias/pontolan/releases/latest/download/PontoLAN-Setup-0.5.0.exe">
-          Baixar v0.5.0
+        <a class="btn btn-primary dl-auto" href="https://github.com/alefdias/pontolan/releases/latest/download/PontoLAN-Setup-0.5.0.exe">
+          Baixar <span class="ver-auto">v0.5.0</span>
         </a>
       </div>
     </div>
@@ -278,14 +353,14 @@
 
   <header class="hero">
     <div class="container">
-      <div class="badge">VERSÃO 0.5.0 • WINDOWS 10/11 (64 BITS) • 100% REDE LOCAL</div>
+      <div class="badge">VERSÃO <span class="ver-auto">0.5.0</span> • WINDOWS 10/11 (64 BITS) • 100% REDE LOCAL</div>
       <h1>Comunicação direta na sua <em>rede local</em> — sem servidor e sem mensalidade.</h1>
       <p>
         Chat instantâneo, envio de arquivos e prints, chamadas de vídeo em grupo, aviso geral
         e acesso remoto P2P entre os computadores da sua empresa ou clínica.
       </p>
       <div class="hero-cta">
-        <a class="btn btn-primary" href="https://github.com/alefdias/pontolan/releases/latest/download/PontoLAN-Setup-0.5.0.exe">
+        <a class="btn btn-primary dl-auto" href="https://github.com/alefdias/pontolan/releases/latest/download/PontoLAN-Setup-0.5.0.exe">
           ⬇ Baixar Instalador Windows (.exe)
         </a>
         <a class="btn btn-outline" href="#telas">
@@ -445,6 +520,113 @@
     </div>
   </section>
 
+  <section id="como-funciona">
+    <div class="container">
+      <div class="sec-head">
+        <h2>Como funciona em 3 passos</h2>
+        <p>Sem cadastro em nuvem, sem configurar servidor e pronto para uso em menos de 1 minuto.</p>
+      </div>
+      <div class="steps-grid">
+        <div class="step-card">
+          <div class="step-num">1</div>
+          <h3>Instale o PontoLAN</h3>
+          <p>Execute o instalador no Windows. Ele já libera o firewall automaticamente apenas para sua rede privada.</p>
+        </div>
+        <div class="step-card">
+          <div class="step-num">2</div>
+          <h3>Defina o nome do setor</h3>
+          <p>No primeiro acesso, escolha o nome da máquina (ex.: farmacia, cozinha, recepção) ou importe um backup.</p>
+        </div>
+        <div class="step-card">
+          <div class="step-num">3</div>
+          <h3>Converse e compartilhe</h3>
+          <p>Os computadores da mesma rede se encontram automaticamente para trocar mensagens, arquivos, vídeo e acesso remoto.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="setores" class="gallery-bg">
+    <div class="container">
+      <div class="sec-head">
+        <h2>Feito para quem precisa de agilidade no local</h2>
+        <p>Ideal para ambientes com vários computadores na mesma rede cabeada ou Wi-Fi interno.</p>
+      </div>
+      <div class="feat-grid">
+        <div class="feat-card">
+          <div class="feat-icon">🏥</div>
+          <h3>Clínicas & Farmácias</h3>
+          <p>Comunicação rápida entre recepção, farmácia, triagem e estoque com alertas urgentes e dados 100% locais (LGPD).</p>
+        </div>
+        <div class="feat-card">
+          <div class="feat-icon">🏢</div>
+          <h3>Escritórios & Contabilidade</h3>
+          <p>Troca direta de planilhas, PDFs e pastas inteiras sem travar a internet nem depender de e-mail interno.</p>
+        </div>
+        <div class="feat-card">
+          <div class="feat-icon">🏪</div>
+          <h3>Comércios & Estoques</h3>
+          <p>Avise o balcão, a cozinha ou o depósito na hora usando Broadcast, respostas rápidas e status do setor.</p>
+        </div>
+        <div class="feat-card">
+          <div class="feat-icon">🎓</div>
+          <h3>Escolas & Laboratórios</h3>
+          <p>Suporte técnico local com acesso remoto P2P por permissão ou senha sem precisar instalar programas pagos.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="novidades">
+    <div class="container">
+      <div class="sec-head">
+        <h2>Novidades da versão <span class="ver-auto">v0.5.0</span></h2>
+        <p>Evolução contínua com atualização automática integrada.</p>
+      </div>
+      <div class="changelog-box">
+        <strong>Destaques mais recentes:</strong>
+        <ul>
+          <li><strong>Grupos de Chat (#Salas):</strong> crie salas por setor para conversar com vários computadores ao mesmo tempo.</li>
+          <li><strong>Chamadas de vídeo em grupo + Compartilhar tela:</strong> reuniões rápidas na LAN com latência mínima.</li>
+          <li><strong>Acesso Remoto P2P:</strong> controle outro PC da rede por pedido de permissão ou senha fixa.</li>
+          <li><strong>Produtividade no chat:</strong> colar print com Ctrl+V, preview de imagens, responder citando, editar/apagar, encaminhar, favoritos, reações e respostas rápidas.</li>
+          <li><strong>Personalização & Auto-Update:</strong> cores de tema, resposta automática (Ausente/Ocupado), notas/lembretes e atualização em 1 clique.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="faq" class="gallery-bg">
+    <div class="container">
+      <div class="sec-head">
+        <h2>Perguntas Frequentes (FAQ)</h2>
+        <p>Tire suas dúvidas antes de instalar nos computadores da sua rede.</p>
+      </div>
+      <div class="faq-list">
+        <details class="faq-item">
+          <summary>Precisa de internet para funcionar?</summary>
+          <p>Não. Chat, envio de arquivos, chamadas de voz/vídeo e acesso remoto funcionam 100% na sua rede local (LAN). A internet só é usada se você clicar em "Verificar atualização".</p>
+        </details>
+        <details class="faq-item">
+          <summary>O PontoLAN é gratuito?</summary>
+          <p>Sim, totalmente gratuito, sem limite de computadores na rede local e sem mensalidade.</p>
+        </details>
+        <details class="faq-item">
+          <summary>Preciso configurar o Firewall do Windows manualmente?</summary>
+          <p>Não. O instalador oficial cria automaticamente as regras necessárias apenas para redes privadas e de domínio (nunca para redes públicas).</p>
+        </details>
+        <details class="faq-item">
+          <summary>Por que o Windows SmartScreen pode mostrar um aviso na instalação?</summary>
+          <p>Em aplicativos independentes sem certificado comercial caro, o Windows exibe o aviso padrão de "Editor desconhecido". Basta clicar em "Mais informações → Executar assim mesmo".</p>
+        </details>
+        <details class="faq-item">
+          <summary>Como faço backup das minhas conversas e contatos?</summary>
+          <p>Em Ajustes você vê o caminho exato da pasta de dados e pode clicar em "Exportar" para salvar um arquivo .json e importar em outro computador no primeiro acesso.</p>
+        </details>
+      </div>
+    </div>
+  </section>
+
   <section id="download">
     <div class="container">
       <div class="cta-box">
@@ -454,8 +636,8 @@
           privadas e já ativa o auto-update para futuras versões.
         </p>
         <div class="hero-cta">
-          <a class="btn btn-primary" href="https://github.com/alefdias/pontolan/releases/latest/download/PontoLAN-Setup-0.5.0.exe">
-            ⬇ Download Direto (PontoLAN-Setup-0.5.0.exe)
+          <a class="btn btn-primary dl-auto" href="https://github.com/alefdias/pontolan/releases/latest/download/PontoLAN-Setup-0.5.0.exe">
+            ⬇ Download Direto (PontoLAN <span class="ver-auto">v0.5.0</span>)
           </a>
         </div>
         <div class="cta-small">
@@ -480,6 +662,22 @@
       document.getElementById('lightbox-img').src = src;
       document.getElementById('lightbox').classList.add('open');
     }
+
+    // Download inteligente: detecta automaticamente a versão mais recente publicada
+    (async function () {
+      try {
+        const res = await fetch('https://api.github.com/repos/alefdias/pontolan/releases/latest');
+        if (!res.ok) return;
+        const rel = await res.json();
+        const exe = (rel.assets || []).find((a) => /^PontoLAN-Setup-.*\.exe$/i.test(a.name));
+        if (rel.tag_name) {
+          document.querySelectorAll('.ver-auto').forEach((el) => (el.textContent = rel.tag_name));
+        }
+        if (exe && exe.browser_download_url) {
+          document.querySelectorAll('.dl-auto').forEach((a) => (a.href = exe.browser_download_url));
+        }
+      } catch {}
+    })();
   </script>
 </body>
 </html>
