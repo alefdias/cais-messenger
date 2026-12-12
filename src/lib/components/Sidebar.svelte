@@ -94,65 +94,35 @@
 </script>
 
 <aside class="sidebar">
-  <div class="brand" style="padding:16px 16px 8px">
+  <div class="brand" style="padding:18px 16px 10px">
     <div class="brand-text">
-      <h1 style="font-size:18px;color:var(--text)">Conversas</h1>
+      <h1 style="font-size:20px;font-weight:700;color:var(--text);letter-spacing:-0.01em">Conversas</h1>
     </div>
   </div>
 
-  <div class="self">
-    <button
-      type="button"
-      class="avatar"
-      onclick={onconfig}
-      title="Clique para escolher ou tirar foto de perfil"
-      aria-label="Alterar foto de perfil"
-      style="overflow:hidden;padding:0;border:none;cursor:pointer;position:relative"
+  <div class="novo" style="margin:0 16px 12px;position:relative">
+    <svg
+      viewBox="0 0 24 24"
+      width="16"
+      height="16"
+      fill="none"
+      stroke="var(--muted-2)"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      style="position:absolute;left:12px;top:50%;transform:translateY(-50%);pointer-events:none"
+      aria-hidden="true"
     >
-      {#if meuAvatar}
-        <img
-          src={meuAvatar}
-          alt={nomeSelf}
-          style="width:100%;height:100%;object-fit:cover;display:block"
-        />
-      {:else}
-        {iniciais(nomeSelf)}
-      {/if}
-    </button>
-    <div class="self-info">
-      <span class="self-nome">{nomeSelf}</span>
-      <span
-        class="self-fp"
-        title={fingerprint || "identidade ainda não carregada"}
-      >
-        {fpCurto}
-      </span>
-      <select
-        value={meuStatus}
-        onchange={mudarStatus}
-        aria-label="Status do setor"
-        style="margin-top:4px;font-size:11px;padding:2px 6px;border-radius:6px;border:1px solid var(--border);background:var(--bg);color:var(--text);width:fit-content"
-      >
-        <option value="disponivel">Disponível</option>
-        <option value="ocupado">Ocupado</option>
-        <option value="ausente">Ausente</option>
-      </select>
-    </div>
-    <span
-      class="dot"
-      style={`background:${coresStatus[meuStatus] || "#0dbd8b"}`}
-      title={`Status: ${meuStatus}`}
-    ></span>
-  </div>
-
-  <div class="novo">
+      <circle cx="11" cy="11" r="8" />
+      <path d="m21 21-4.3-4.3" />
+    </svg>
     <input
       bind:value={filtro}
-      placeholder="Buscar conversa..."
-      aria-label="Buscar conversas"
+      placeholder="Buscar contatos..."
+      aria-label="Buscar contatos"
       autocomplete="off"
       spellcheck="false"
-      style="border-radius:999px;padding-left:14px"
+      style="border-radius:10px;padding:9px 12px 9px 36px;background:#ffffff;border:1px solid var(--border)"
     />
   </div>
 
@@ -172,24 +142,6 @@
         </li>
       {/each}
     </ul>
-  {/if}
-
-  <div class="secao">
-    <span>conversas</span>
-    {#if conversas.length}
-      <span class="badge">{conversas.length}</span>
-    {/if}
-  </div>
-
-  {#if conversas.length > 6}
-    <input
-      class="filtro"
-      bind:value={filtro}
-      placeholder="filtrar por nome…"
-      aria-label="Filtrar conversas por nome"
-      autocomplete="off"
-      spellcheck="false"
-    />
   {/if}
 
   <ul class="lista">
@@ -239,7 +191,7 @@
         </button>
       </li>
     {:else}
-      <li class="desc-item">
+      <li class="desc-item" style="padding:12px 16px">
         <div class="info">
           <strong>
             {filtro.trim() ? "nada encontrado" : "nenhuma conversa"}
@@ -253,4 +205,43 @@
       </li>
     {/each}
   </ul>
+
+  <div class="self self-footer">
+    <button
+      type="button"
+      class="avatar"
+      onclick={onconfig}
+      title="Clique para escolher ou tirar foto de perfil"
+      aria-label="Alterar foto de perfil"
+      style="overflow:hidden;padding:0;border:none;cursor:pointer;position:relative;width:34px;height:34px;flex:0 0 34px;font-size:12px"
+    >
+      {#if meuAvatar}
+        <img
+          src={meuAvatar}
+          alt={nomeSelf}
+          style="width:100%;height:100%;object-fit:cover;display:block"
+        />
+      {:else}
+        {iniciais(nomeSelf)}
+      {/if}
+    </button>
+    <div class="self-info">
+      <span class="self-nome" style="font-size:13px">{nomeSelf}</span>
+      <select
+        value={meuStatus}
+        onchange={mudarStatus}
+        aria-label="Status do setor"
+        style="margin-top:2px;font-size:11px;padding:1px 4px;border-radius:5px;border:1px solid var(--border);background:#ffffff;color:var(--muted);width:fit-content"
+      >
+        <option value="disponivel">Disponível</option>
+        <option value="ocupado">Ocupado</option>
+        <option value="ausente">Ausente</option>
+      </select>
+    </div>
+    <span
+      class="dot"
+      style={`background:${coresStatus[meuStatus] || "#0dbd8b"}`}
+      title={`Status: ${meuStatus}`}
+    ></span>
+  </div>
 </aside>
