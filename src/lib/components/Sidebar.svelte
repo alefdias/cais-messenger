@@ -126,7 +126,14 @@
   </div>
 
   <div class="self">
-    <div class="avatar" style="overflow:hidden;padding:0">
+    <button
+      type="button"
+      class="avatar"
+      onclick={onconfig}
+      title="Clique para escolher ou tirar foto de perfil"
+      aria-label="Alterar foto de perfil"
+      style="overflow:hidden;padding:0;border:none;cursor:pointer;position:relative"
+    >
       {#if meuAvatar}
         <img
           src={meuAvatar}
@@ -136,7 +143,7 @@
       {:else}
         {iniciais(nomeSelf)}
       {/if}
-    </div>
+    </button>
     <div class="self-info">
       <span class="self-nome">{nomeSelf}</span>
       <span

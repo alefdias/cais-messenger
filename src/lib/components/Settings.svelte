@@ -21,6 +21,49 @@
   )
   let corTema = $state(localStorage.getItem('pontolan_accent') || '#0dbd8b')
   let avatarAtual = $state(localStorage.getItem('pontolan_avatar') || '')
+  let cameraAberta = $state(false)
+  let videoCamEl = $state(null)
+  let streamCam = null
+
+  async function abrirCamera() {
+    try {
+      streamCam = await navigator.mediaDevices.getUserMedia({ video: { width: 320, height: 320 }, audio: false })
+      cameraAberta = true
+      setTimeout(() => {
+        if (videoCamEl && streamCam) {
+          videoCamEl.srcObject = streamCam
+          videoCamEl.play?.().catch(() => {})
+        }
+      }, 50)
+    } catch {
+      toast('Câmera não encontrada ou permissão negada', 'erro')
+    }
+  }
+
+  function fecharCamera() {
+    streamCam?.getTracks().forEach((t) => t.stop())
+    streamCam = null
+    cameraAberta = false
+  }
+
+  function capturarFoto() {
+    if (!videoCamEl) return
+    const canvas = document.createElement('canvas')
+    const size = 160
+    canvas.width = size
+    canvas.height = size
+    const ctx = canvas.getContext('2d')
+    const vw = videoCamEl.videoWidth || size
+    const vh = videoCamEl.videoHeight || size
+    const min = Math.min(vw, vh)
+    ctx.drawImage(videoCamEl, (vw - min) / 2, (vh - min) / 2, min, min, 0, 0, size, size)
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.85)
+    avatarAtual = dataUrl
+    localStorage.setItem('pontolan_avatar', dataUrl)
+    window.dispatchEvent(new Event('pontolan-avatar'))
+    fecharCamera()
+    toast('Foto tirada e salva com sucesso!', 'ok')
+  }
 
   function escolherAvatar(e) {
     const file = e.target?.files?.[0]
@@ -257,22 +300,38 @@
     <div class="agenda-item">
       <div class="info">
         <strong>Foto de perfil</strong>
-        <div style="display:flex;align-items:center;gap:10px;margin-top:6px">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:6px">
           {#if avatarAtual}
             <img
               src={avatarAtual}
               alt="Foto de perfil"
-              style="width:42px;height:42px;border-radius:999px;object-fit:cover;border:2px solid var(--accent)"
+              style="width:44px;height:44px;border-radius:999px;object-fit:cover;border:2px solid var(--accent)"
             />
           {/if}
           <label class="btn-ghost" style="cursor:pointer;display:inline-flex;align-items:center">
-            Escolher foto
+            📁 Escolher foto
             <input type="file" accept="image/*" onchange={escolherAvatar} style="display:none" />
           </label>
+          <button type="button" class="btn-ghost" onclick={abrirCamera}>📷 Tirar foto</button>
           {#if avatarAtual}
             <button type="button" class="btn-ghost" onclick={removerAvatar}>Remover</button>
           {/if}
         </div>
+        {#if cameraAberta}
+          <div style="margin-top:10px;display:flex;flex-direction:column;gap:8px;align-items:flex-start">
+            <video
+              bind:this={videoCamEl}
+              autoplay
+              playsinline
+              muted
+              style="width:180px;height:180px;border-radius:12px;object-fit:cover;background:#0f172a;border:2px solid var(--accent)"
+            ></video>
+            <div style="display:flex;gap:6px">
+              <button type="button" class="btn" onclick={capturarFoto}>📸 Capturar</button>
+              <button type="button" class="btn-ghost" onclick={fecharCamera}>Cancelar</button>
+            </div>
+          </div>
+        {/if}
       </div>
     </div>
 
