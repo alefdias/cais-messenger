@@ -296,7 +296,11 @@
 
   async function anexar() {
     try {
-      const escolha = await open({ multiple: true, title: 'Escolher arquivos' })
+      const escolha = await open({
+        multiple: true,
+        title: 'Escolher qualquer arquivo',
+        filters: [{ name: 'Todos os arquivos (*.*)', extensions: ['*'] }]
+      })
       if (!escolha) return
       const caminhos = Array.isArray(escolha) ? escolha : [escolha]
       for (const caminho of caminhos) await onarquivo(caminho)

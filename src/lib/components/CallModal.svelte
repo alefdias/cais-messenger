@@ -24,6 +24,7 @@
   let videoRemotoEl = $state(null)
   let mudo = $state(false)
   let cameraOff = $state(false)
+  let telaCheia = $state(false)
   let compartilhandoTela = $state(false)
   let telaTrack = null
   let status = $state('Conectando...')
@@ -370,19 +371,19 @@
     </div>
   </div>
 {:else if chamadaAtiva}
-  <div class="call-overlay">
+  <div class:call-overlay={telaCheia} class:call-dock={!telaCheia}>
     <div
       class="call-stage"
-      role="dialog"
-      aria-modal="true"
+      class:docked={!telaCheia}
+      role="region"
       aria-label={`Chamada com ${contato}`}
     >
       <div class="call-header">
-        <span>{parChamada || contato || 'chamada'}</span>
+        <span>🎥 {parChamada || contato || 'chamada'}</span>
         <span class="call-status">{status}</span>
       </div>
 
-      <div class="video-grid">
+      <div class="video-grid" class:docked={!telaCheia}>
         <video bind:this={videoRemotoEl} autoplay playsinline class="video-remote"></video>
         {#if comVideo && temCamera}
           <video bind:this={videoLocalEl} autoplay playsinline muted class="video-local"></video>
@@ -401,6 +402,9 @@
         <button class="btn-ctrl" onclick={alternarTela}>
           {compartilhandoTela ? 'Parar tela' : '🖥️ Tela'}
         </button>
+        <button class="btn-ctrl" onclick={() => (telaCheia = !telaCheia)}>
+          {telaCheia ? '⤡ Encaixar no chat' : '⤢ Tela cheia'}
+        </button>
         <button class="btn-hangup" onclick={encerrar}>Encerrar</button>
       </div>
     </div>
@@ -416,6 +420,23 @@
     align-items: center;
     justify-content: center;
     z-index: 999;
+  }
+  .call-dock {
+    width: 100%;
+    padding: 10px 14px;
+    background: #f8fafc;
+    border-bottom: 1px solid #e2e8f0;
+    flex-shrink: 0;
+  }
+  .call-stage.docked {
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 12px;
+    gap: 8px;
+  }
+  .video-grid.docked {
+    aspect-ratio: auto;
+    height: 240px;
   }
   .call-card,
   .call-stage {

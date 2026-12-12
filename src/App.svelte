@@ -689,24 +689,38 @@
     onstatus={mudarPresenca}
   />
 
-  <Chat
-    nome={atual}
-    contato={contatoAtual}
-    {mensagens}
-    {digitando}
-    ofertas={ofertas.filter((o) => o.contato === atual)}
-    {progressos}
-    onenviar={enviar}
-    ondigitar={avisarDigitando}
-    onaceitar={aceitarArquivo}
-    onrecusar={recusarArquivo}
-    onarquivo={enviarArquivo}
-    onconectar={conectarContato}
-    onvoz={() => abrirChamada(false)}
-    onvideo={() => abrirChamada(true)}
-    onremoto={() => remoteModal?.solicitar(atual)}
-    onencaminhar={(m) => (encaminhando = m)}
-  />
+  <div style="display:flex;flex-direction:column;flex:1;min-width:0;min-height:0">
+    <CallModal
+      bind:this={callModal}
+      contato={contatoChamada}
+      {chamadaAtiva}
+      {chamadaRecebida}
+      comVideo={chamadaComVideo}
+      onEncerrar={fecharChamada}
+      onAtendida={aceitarChamada}
+      onErro={(m) => toast(m, 'erro')}
+      onAviso={(m) => toast(m, 'info')}
+    />
+
+    <Chat
+      nome={atual}
+      contato={contatoAtual}
+      {mensagens}
+      {digitando}
+      ofertas={ofertas.filter((o) => o.contato === atual)}
+      {progressos}
+      onenviar={enviar}
+      ondigitar={avisarDigitando}
+      onaceitar={aceitarArquivo}
+      onrecusar={recusarArquivo}
+      onarquivo={enviarArquivo}
+      onconectar={conectarContato}
+      onvoz={() => abrirChamada(false)}
+      onvideo={() => abrirChamada(true)}
+      onremoto={() => remoteModal?.solicitar(atual)}
+      onencaminhar={(m) => (encaminhando = m)}
+    />
+  </div>
 
   <RemoteModal
     bind:this={remoteModal}
@@ -745,17 +759,7 @@
     onabrir={(nome) => abrirConversa(nome)}
   />
 
-  <CallModal
-    bind:this={callModal}
-    contato={contatoChamada}
-    {chamadaAtiva}
-    {chamadaRecebida}
-    comVideo={chamadaComVideo}
-    onEncerrar={fecharChamada}
-    onAtendida={aceitarChamada}
-    onErro={(m) => toast(m, 'erro')}
-    onAviso={(m) => toast(m, 'info')}
-  />
+
 </div>
 
 <Agenda
