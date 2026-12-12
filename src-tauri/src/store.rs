@@ -376,6 +376,12 @@ impl Store {
         Ok(())
     }
 
+    pub fn limpar_conversa(&self, contato: &str) -> Result<()> {
+        self.conn
+            .execute("DELETE FROM messages WHERE contato = ?1", [contato])?;
+        Ok(())
+    }
+
     /// Só texto entra na fila offline. Arquivo exige o destinatário online.
     pub fn pendentes(&self, contato: &str) -> Result<Vec<Mensagem>> {
         let mut stmt = self.conn.prepare(

@@ -71,11 +71,14 @@ export function porcento(enviado, total) {
 export function rotuloStatus(status) {
   switch (status) {
     case 'pendente':
-      return 'pendente'
+    case 'fila':
+      return '🕒'
     case 'enviado':
-      return 'enviado'
+    case 'enviada':
+      return '✓'
     case 'entregue':
-      return 'entregue'
+    case 'lida':
+      return '✓✓'
     default:
       return ''
   }

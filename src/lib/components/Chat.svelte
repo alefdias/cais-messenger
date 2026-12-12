@@ -23,7 +23,8 @@
     onvoz = () => {},
     onvideo = () => {},
     onremoto = () => {},
-    onencaminhar = () => {}
+    onencaminhar = () => {},
+    onlimpar = () => {}
   } = $props()
 
   let texto = $state('')
@@ -414,6 +415,18 @@
         <button
           class="btn-icone"
           onclick={() => {
+            if (confirm(`Limpar todo o histórico local da conversa com ${nome}?`)) {
+              onlimpar(nome)
+            }
+          }}
+          title="Limpar histórico da conversa"
+          aria-label="Limpar conversa"
+        >
+          🧹
+        </button>
+        <button
+          class="btn-icone"
+          onclick={() => {
             buscaAberta = !buscaAberta
             if (!buscaAberta) termoBusca = ''
             else setTimeout(() => buscaEl?.focus(), 0)
@@ -551,6 +564,26 @@
                     {#if pct(m) !== null && pct(m) < 100}
                       <div class="arquivo-barra">
                         <div class="arquivo-preenchida" style={`width:${pct(m)}%`}></div>
+                      </div>
+                    {/if}
+                    {#if m.arquivo.caminho}
+                      <div style="display:flex;gap:6px;margin-top:6px">
+                        <button
+                          type="button"
+                          class="btn-ghost"
+                          style="font-size:11px;padding:3px 8px"
+                          onclick={() => api.abrirArquivo(m.arquivo.caminho)}
+                        >
+                          📂 Abrir
+                        </button>
+                        <button
+                          type="button"
+                          class="btn-ghost"
+                          style="font-size:11px;padding:3px 8px"
+                          onclick={() => api.abrirPasta(m.arquivo.caminho)}
+                        >
+                          📁 Pasta
+                        </button>
                       </div>
                     {/if}
                   </div>

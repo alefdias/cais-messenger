@@ -124,6 +124,18 @@
     }
   }
 
+  async function limparConversaAtual(nomeAlvo) {
+    if (!nomeAlvo) return
+    try {
+      await api.limparConversa(nomeAlvo)
+      if (atual === nomeAlvo) mensagens = []
+      await carregarBase()
+      toast(`Histórico de ${nomeAlvo} limpo`, 'ok')
+    } catch (e) {
+      toast(e, 'erro')
+    }
+  }
+
   async function encaminharPara(alvo) {
     if (!encaminhando || !alvo) return
     const textoEnc = encaminhando.texto || encaminhando.arquivo?.nome || ''
@@ -797,6 +809,7 @@
       onvideo={() => abrirChamada(true)}
       onremoto={() => remoteModal?.solicitar(atual)}
       onencaminhar={(m) => (encaminhando = m)}
+      onlimpar={limparConversaAtual}
     />
   </div>
 

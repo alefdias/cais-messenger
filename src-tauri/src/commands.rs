@@ -278,6 +278,54 @@ pub fn save_clipboard_image(bytes: Vec<u8>) -> Res<String> {
 }
 
 #[tauri::command]
+pub fn open_file(caminho: String) -> Res<()> {
+    #[cfg(windows)]
+    {
+        std::process::Command::new("cmd")
+            .args(["/C", "start", "", &caminho])
+            .spawn()
+            .map_err(|e| format!("não foi possível abrir o arquivo: {e}"))?;
+    }
+    #[cfg(not(windows))]
+    {
+        std::process::Command::new("xdg-open")
+            .arg(&caminho)
+            .spawn()
+            .map_err(|e| format!("não foi possível abrir o arquivo: {e}"))?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn open_folder(caminho: String) -> Res<()> {
+    #[cfg(windows)]
+    {
+        std::process::Command::new("explorer")
+            .arg(format!("/select,{caminho}"))
+            .spawn()
+            .map_err(|e| format!("não foi possível abrir a pasta: {e}"))?;
+    }
+    #[cfg(not(windows))]
+    {
+        let pasta = std::path::Path::new(&caminho)
+            .parent()
+            .map(|p| p.to_string_lossy().to_string())
+            .unwrap_or(caminho);
+        std::process::Command::new("xdg-open")
+            .arg(&pasta)
+            .spawn()
+            .map_err(|e| format!("não foi possível abrir a pasta: {e}"))?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn clear_conversation(state: Estado<'_>, nome: String) -> Res<()> {
+    state.db().limpar_conversa(&nome).map_err(erro)?;
+    Ok(())
+}
+
+#[tauri::command]
 pub fn mark_read(state: Estado<'_>, nome: String) -> Res<()> {
     state.db().marcar_lido(&nome).map_err(erro)?;
     Ok(())

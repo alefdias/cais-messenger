@@ -23,6 +23,9 @@ export const api = {
   configurar: (nome) => invoke('update_settings', { nome }),
   enviarArquivo: (nome, caminho) => invoke('send_file', { nome, caminho }),
   salvarPrint: (bytes) => invoke('save_clipboard_image', { bytes }),
+  abrirArquivo: (caminho) => invoke('open_file', { caminho }),
+  abrirPasta: (caminho) => invoke('open_folder', { caminho }),
+  limparConversa: (nome) => invoke('clear_conversation', { nome }),
   // Arquivo ou pasta: pasta é compactada em .zip antes de sair.
   enviarCaminho: (nome, caminho) => invoke('send_path', { nome, caminho }),
   buscarMensagens: (termo, limite = 200) => invoke('search_messages', { termo, limite }),
