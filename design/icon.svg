@@ -1,38 +1,33 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
   <defs>
-    <linearGradient id="bgLight" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#ffffff"/>
-      <stop offset="100%" stop-color="#f1f5f9"/>
-    </linearGradient>
-    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#14d49e"/>
-      <stop offset="100%" stop-color="#059669"/>
+    <linearGradient id="bgBlue" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2563eb"/>
+      <stop offset="100%" stop-color="#4f46e5"/>
     </linearGradient>
   </defs>
 
-  <!-- Fundo claro com borda sutil -->
-  <rect x="0" y="0" width="1024" height="1024" rx="228" ry="228" fill="url(#bgLight)"/>
-  <rect x="14" y="14" width="996" height="996" rx="214" ry="214" fill="none" stroke="#e2e8f0" stroke-width="12"/>
+  <!-- Fundo quadrado arredondado Azul Royal -> Índigo -->
+  <rect x="0" y="0" width="1024" height="1024" rx="228" ry="228" fill="url(#bgBlue)"/>
 
-  <!-- Balão de chat moderno -->
-  <path fill="url(#accent)" d="
-    M 272 208
+  <!-- Balão de chat branco minimalista -->
+  <path fill="#ffffff" d="
+    M 272 216
     H 752
-    A 120 120 0 0 1 872 328
-    V 616
-    A 120 120 0 0 1 752 736
+    A 116 116 0 0 1 868 332
+    V 608
+    A 116 116 0 0 1 752 724
     H 424
-    L 264 848
-    A 20 20 0 0 1 232 832
-    V 736
-    A 120 120 0 0 1 152 616
-    V 328
-    A 120 120 0 0 1 272 208
+    L 268 834
+    A 20 20 0 0 1 236 818
+    V 724
+    A 116 116 0 0 1 156 608
+    V 332
+    A 116 116 0 0 1 272 216
     Z
   "/>
 
-  <!-- Conexão Ponto-a-Ponto (dois nós LAN conectados) em branco nítido -->
-  <line x1="372" y1="472" x2="652" y2="472" stroke="#ffffff" stroke-width="48" stroke-linecap="round"/>
-  <circle cx="372" cy="472" r="76" fill="#ffffff"/>
-  <circle cx="652" cy="472" r="76" fill="#ffffff"/>
+  <!-- Conexão P2P (dois nós LAN) em Azul Royal -->
+  <line x1="376" y1="470" x2="648" y2="470" stroke="url(#bgBlue)" stroke-width="48" stroke-linecap="round"/>
+  <circle cx="376" cy="470" r="74" fill="url(#bgBlue)"/>
+  <circle cx="648" cy="470" r="74" fill="url(#bgBlue)"/>
 </svg>

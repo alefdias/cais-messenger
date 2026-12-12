@@ -19,7 +19,7 @@
     localStorage.getItem('pontolan_auto_reply') ??
       'No momento estou ausente/ocupado, respondo em breve!'
   )
-  let corTema = $state(localStorage.getItem('pontolan_accent') || '#0dbd8b')
+  let corTema = $state(localStorage.getItem('pontolan_accent') || '#2563eb')
   let avatarAtual = $state(localStorage.getItem('pontolan_avatar') || '')
   let cameraAberta = $state(false)
   let videoCamEl = $state(null)

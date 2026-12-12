@@ -482,7 +482,7 @@
           title="Chamada de voz"
           aria-label="Chamada de voz"
         >
-          📞
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
         </button>
         <button
           class="btn-icone"
@@ -491,7 +491,16 @@
           title="Chamada de vídeo"
           aria-label="Chamada de vídeo"
         >
-          🎥
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
+        </button>
+        <button
+          class="btn-icone"
+          onclick={() => onremoto()}
+          disabled={!online}
+          title="Acesso remoto"
+          aria-label="Acesso remoto"
+        >
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
         </button>
         <button
           class="btn-icone"
@@ -499,19 +508,7 @@
           title="Galeria de arquivos e fotos"
           aria-label="Galeria de arquivos"
         >
-          🖼️
-        </button>
-        <button
-          class="btn-icone"
-          onclick={() => {
-            if (confirm(`Limpar todo o histórico local da conversa com ${nome}?`)) {
-              onlimpar(nome)
-            }
-          }}
-          title="Limpar histórico da conversa"
-          aria-label="Limpar conversa"
-        >
-          🧹
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
         </button>
         <button
           class="btn-icone"
@@ -523,16 +520,19 @@
           title="Buscar na conversa (Ctrl+F)"
           aria-label="Buscar na conversa"
         >
-          🔍
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
         </button>
         <button
           class="btn-icone"
-          onclick={() => onremoto()}
-          disabled={!online}
-          title="Acesso remoto"
-          aria-label="Acesso remoto"
+          onclick={() => {
+            if (confirm(`Limpar todo o histórico local da conversa com ${nome}?`)) {
+              onlimpar(nome)
+            }
+          }}
+          title="Limpar histórico da conversa"
+          aria-label="Limpar conversa"
         >
-          🖥️
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
         </button>
         {#if !online}
           <button class="btn" onclick={() => onconectar(nome)}>Reconectar</button>
